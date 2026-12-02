@@ -1,0 +1,4136 @@
+# Clowk auth docs
+
+> Clowk is an authentication broker. Your app sends the user to Clowk, Clowk runs the OAuth dance (Google, GitHub, X, Apple, magic link, email and password) and sends the user back with a signed JWT. Your app keeps its own screens.
+
+This file holds every page of https://clowk.in/docs in one place, for AI coding agents.
+To add sign-in to an app, read the Quickstart for its framework first, then the Integration and SDK pages of the same framework.
+
+Keys: the publishable key (pk_live_... or pk_test_...) is public. Rails and React apps need only the publishable key. The Next.js middleware, Express and Hono also need the secret key (sk_...) to verify the JWT: keep it on the server, never in client code.
+
+---
+
+# Documentation
+
+URL: https://clowk.in/docs/
+
+> Clowk docs: an authentication broker that handles OAuth and returns a signed JWT. Quickstarts and SDKs for Rails, React, Next.js, Express and Hono.
+
+## What is Clowk?
+
+Clowk is an **authentication broker** — not an authentication UI provider.
+
+Most auth solutions (Clerk, Auth0) own the sign-in UI — they render forms, inputs, and social buttons inside your app. Clowk takes a different approach: it brokers the authentication between your app and OAuth providers through a redirect flow.
+
+```
+Your App → Clowk (handles OAuth) → Your App (receives signed JWT)
+```
+
+## How it works
+
+1. User clicks a sign-in button in your app
+2. Browser redirects to `https://{subdomain}.clowk.dev/sign-in`
+3. User authenticates (OAuth or email/password)
+4. Clowk redirects back to your app with `?token=eyJ...`
+5. Your app captures the JWT, verifies it, and has the user
+
+No embedded forms. No iframes. No third-party UI in your DOM.
+
+## Quickstarts
+
+Get up and running in minutes:
+
+- [Ruby on Rails](/docs/quickstart/rails)
+- [React](/docs/quickstart/react)
+- [Next.js](/docs/quickstart/nextjs)
+- [Express](/docs/quickstart/express)
+- [Hono](/docs/quickstart/hono)
+
+## SDKs
+
+- [@clowk/core](/docs/sdks/core) — Runtime-agnostic foundation
+- [@clowk/sdk](/docs/sdks/sdk) — User-facing convenience package
+- [@clowk/react](/docs/sdks/react) — Provider, hooks, redirect buttons
+- [@clowk/nextjs](/docs/sdks/nextjs) — Middleware + auth() + React re-exports
+- [@clowk/express](/docs/sdks/express) — Express middleware
+- [@clowk/hono](/docs/sdks/hono) — Hono middleware
+
+## Configuration
+
+Every integration needs at minimum:
+
+| Key | Where | Description |
+|-----|-------|-------------|
+| `publishableKey` | Frontend (`pk_...`) | Identifies the Clowk instance, safe to expose |
+| `secretKey` | Backend (`sk_...`) | Used to verify JWT signatures, never expose to the client |
+
+Get your keys at [app.clowk.in](https://app.clowk.in).
+
+---
+
+# Ruby on Rails
+
+URL: https://clowk.in/docs/quickstart/rails/
+
+> Add authentication to your Ruby on Rails app with Clowk in 5 minutes: install the gem, mount the engine, protect controllers and use Hotwire and Turbo.
+
+## Install the gem
+
+```ruby
+gem 'clowk'
+```
+
+```bash
+bundle install
+```
+
+## Configure
+
+```ruby title="config/initializers/clowk.rb"
+Clowk.configure do |config|
+  config.publishable_key = ENV['CLOWK_PUBLISHABLE_KEY']
+  config.secret_key      = ENV['CLOWK_SECRET_KEY']
+end
+```
+
+```bash title=".env"
+CLOWK_PUBLISHABLE_KEY=pk_live_...
+CLOWK_SECRET_KEY=sk_live_...
+```
+
+## Mount the engine
+
+```ruby title="config/routes.rb"
+Rails.application.routes.draw do
+  mount Clowk::Engine => '/clowk'
+end
+```
+
+This adds `/clowk/sign_in`, `/clowk/sign_up`, `/clowk/sign_out`, and `/clowk/oauth/callback`.
+
+## Include Authenticable
+
+```ruby title="app/controllers/application_controller.rb"
+class ApplicationController < ActionController::Base
+  include Clowk::Authenticable
+end
+```
+
+## Protect your controllers
+
+```ruby title="app/controllers/dashboard_controller.rb"
+class DashboardController < ApplicationController
+  before_action :authenticate_clowk!
+
+  def index
+    @user = current_clowk
+  end
+end
+```
+
+`authenticate_clowk!` verifies the JWT from the session. If invalid, it redirects to the Clowk sign-in page (or returns 401 for JSON requests).
+
+`current_clowk` returns a `Clowk::Current` object:
+
+```ruby
+current_clowk.id          # User UUID
+current_clowk.email       # "jane@example.com"
+current_clowk.name        # "Jane Doe"
+current_clowk.avatar_url  # "https://..."
+current_clowk.provider    # "google"
+```
+
+## Protect specific actions
+
+```ruby title="app/controllers/posts_controller.rb"
+class PostsController < ApplicationController
+  before_action :authenticate_clowk!, only: [:create, :update, :destroy]
+
+  def index
+    @posts = Post.all
+  end
+
+  def create
+    @post = Post.create!(
+      title: params[:title],
+      author_email: current_clowk.email,
+      author_id: current_clowk.id
+    )
+
+    redirect_to @post
+  end
+end
+```
+
+## API-only controllers
+
+```ruby title="app/controllers/api/v1/base_controller.rb"
+class Api::V1::BaseController < ActionController::API
+  include Clowk::Authenticable
+
+  before_action :authenticate_clowk!
+end
+```
+
+## Views with Hotwire & Turbo
+
+```erb title="app/views/layouts/application.html.erb"
+<nav>
+  <% if clowk_signed_in? %>
+    <span>Hello, <%= current_clowk.name %></span>
+    <%= link_to "Sign out", clowk.sign_out_path, data: { turbo_method: :delete } %>
+  <% else %>
+    <%= link_to "Sign in", clowk.sign_in_path %>
+    <%= link_to "Sign up", clowk.sign_up_path %>
+  <% end %>
+</nav>
+```
+
+## Next steps
+
+- [Full Rails integration](/docs/integrations/rails) — all configuration options, SDK client, and advanced usage
+- [How authentication works](/docs/authentication/how-it-works) — the OAuth flow in detail
+
+---
+
+# React
+
+URL: https://clowk.in/docs/quickstart/react/
+
+> Add authentication to a React app with Clowk: set your publishable key, wrap the app in ClowkProvider, and use sign-in buttons and the useAuth hook.
+
+## Install
+
+```bash
+pnpm add @clowk/react
+```
+
+## Set your publishable key
+
+```bash title=".env"
+VITE_CLOWK_PUBLISHABLE_KEY=pk_live_...
+```
+
+## Add ClowkProvider
+
+Wrap your app with `ClowkProvider` at the entry point:
+
+```tsx title="src/main.tsx"
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ClowkProvider } from '@clowk/react'
+import App from './App'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ClowkProvider publishableKey={import.meta.env.VITE_CLOWK_PUBLISHABLE_KEY}>
+      <App />
+    </ClowkProvider>
+  </StrictMode>
+)
+```
+
+## Use authentication
+
+```tsx title="src/App.tsx"
+import { SignInButton, SignUpButton, SignOutButton, useAuth } from '@clowk/react'
+
+function App() {
+  const { user, signedIn, isLoading } = useAuth()
+
+  if (isLoading) return <div>Loading...</div>
+
+  if (!signedIn) {
+    return (
+      <div>
+        <h1>Welcome to my app</h1>
+        <SignInButton />
+        <SignUpButton />
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <p>Hello, {user?.name}</p>
+      <SignOutButton />
+    </div>
+  )
+}
+
+export default App
+```
+
+## Available components
+
+| Component | Description |
+|-----------|-------------|
+| `<ClowkProvider>` | Context provider — captures `?token=` callback and manages auth state |
+| `<SignInButton>` | Redirects to the Clowk sign-in page |
+| `<SignUpButton>` | Redirects to the Clowk sign-up page |
+| `<SignOutButton>` | Clears auth state and cookie |
+
+## Available hooks
+
+| Hook | Returns |
+|------|---------|
+| `useAuth()` | `{ user, token, signedIn, isLoading, signOut }` |
+| `useClowk()` | A `ClowkClient` instance for API calls |
+| `useToken()` | The raw JWT string |
+
+These components trigger redirects — they don't render auth UI. Your Clowk instance handles the sign-in page.
+
+## Next steps
+
+- [Next.js quickstart](/docs/quickstart/nextjs) — server-side middleware and `auth()` helper
+- [Full React integration](/docs/integrations/react) — complete API reference
+
+---
+
+# Next.js
+
+URL: https://clowk.in/docs/quickstart/nextjs/
+
+> Add authentication to a Next.js app with Clowk: set your keys, protect routes with middleware, and read the user in Server and Client Components.
+
+## Install
+
+```bash
+pnpm add @clowk/nextjs
+```
+
+## Set your keys
+
+```bash title=".env.local"
+NEXT_PUBLIC_CLOWK_PUBLISHABLE_KEY=pk_live_...
+CLOWK_SECRET_KEY=sk_live_...
+```
+
+## Add middleware
+
+Create a middleware file to protect routes:
+
+```typescript title="middleware.ts"
+import { clowkMiddleware } from '@clowk/nextjs'
+
+export default clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+  publicRoutes: ['/', '/sign-in', '/sign-up'],
+  signInUrl: '/sign-in',
+})
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+}
+```
+
+## Server Components
+
+Access the authenticated user in Server Components:
+
+```tsx title="app/dashboard/page.tsx"
+import { auth } from '@clowk/nextjs'
+import { redirect } from 'next/navigation'
+
+export default async function Dashboard() {
+  const { user, signedIn } = await auth({
+    secretKey: process.env.CLOWK_SECRET_KEY,
+  })
+
+  if (!signedIn) redirect('/sign-in')
+
+  return (
+    <div>
+      <h1>Hello, {user?.name}</h1>
+      <p>{user?.email}</p>
+    </div>
+  )
+}
+```
+
+## Route Handlers
+
+```typescript title="app/api/profile/route.ts"
+import { auth } from '@clowk/nextjs'
+import { NextResponse } from 'next/server'
+
+export async function GET() {
+  const { user, signedIn } = await auth({
+    secretKey: process.env.CLOWK_SECRET_KEY,
+  })
+
+  if (!signedIn) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  return NextResponse.json({ user })
+}
+```
+
+## Client Components
+
+`@clowk/nextjs` re-exports all `@clowk/react` components and hooks:
+
+```tsx title="components/header.tsx"
+'use client'
+
+import { SignInButton, SignOutButton, useAuth } from '@clowk/nextjs'
+
+export function Header() {
+  const { signedIn, user } = useAuth()
+
+  if (!signedIn) return <SignInButton />
+
+  return (
+    <div>
+      <span>{user?.name}</span>
+      <SignOutButton />
+    </div>
+  )
+}
+```
+
+## Next steps
+
+- [React quickstart](/docs/quickstart/react) — client-side only setup
+- [Full Next.js integration](/docs/integrations/nextjs) — complete API reference
+
+---
+
+# Express
+
+URL: https://clowk.in/docs/quickstart/express/
+
+> Add authentication to an Express app with Clowk in a few steps: install the SDK, set your keys, and protect routes with clowkMiddleware and requireAuth.
+
+## Install
+
+```bash
+pnpm add @clowk/express @clowk/core
+```
+
+## Configure
+
+```typescript title="app.ts"
+import express from 'express'
+import { clowkMiddleware, requireAuth } from '@clowk/express'
+
+const app = express()
+```
+
+## Protect all routes
+
+Apply the middleware globally. The decoded JWT is available on `req.auth`:
+
+```typescript
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/dashboard', (req, res) => {
+  res.json({ user: req.auth })
+})
+```
+
+## Protect specific routes
+
+Use `requireAuth()` to gate individual routes — returns 401 if no valid token:
+
+```typescript
+app.get('/public', (req, res) => {
+  res.json({ message: 'This is public' })
+})
+
+app.get('/protected', requireAuth(), (req, res) => {
+  res.json({ user: req.auth })
+})
+```
+
+## How it works
+
+The middleware extracts and verifies the JWT from (in order):
+
+1. **Query parameter** — `?token=eyJ...`
+2. **Authorization header** — `Bearer eyJ...`
+3. **Cookie** — `clowk_token`
+
+With `clowkMiddleware`, `req.auth` is `null` if no token is found (soft auth). With `requireAuth`, the request is rejected with 401 before reaching your handler.
+
+## Next steps
+
+- [Hono quickstart](/docs/quickstart/hono) — for Workers, Bun, Deno
+- [Full Express integration](/docs/integrations/express) — complete API reference
+
+---
+
+# Hono
+
+URL: https://clowk.in/docs/quickstart/hono/
+
+> Add authentication to a Hono app with Clowk: install, configure your keys, and protect routes with JWT middleware on Workers, Bun, Deno or Node.js.
+
+## Install
+
+```bash
+pnpm add @clowk/hono @clowk/core
+```
+
+## Configure
+
+```typescript title="src/index.ts"
+import { Hono } from 'hono'
+import { clowkMiddleware, requireAuth } from '@clowk/hono'
+
+const app = new Hono()
+```
+
+## Protect all routes
+
+Apply the middleware globally. The decoded JWT is available via `c.get('auth')`:
+
+```typescript
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/me', (c) => {
+  const auth = c.get('auth')
+
+  return c.json({ user: auth })
+})
+
+export default app
+```
+
+## Protect specific routes
+
+Use `requireAuth()` to gate routes — returns 401 if no valid token:
+
+```typescript
+app.get('/public', (c) => {
+  return c.json({ message: 'This is public' })
+})
+
+app.get('/dashboard', requireAuth(), (c) => {
+  const auth = c.get('auth')
+
+  return c.json({ user: auth })
+})
+```
+
+## Runtimes
+
+Hono + Clowk works on every runtime. `@clowk/core` uses native `fetch` and Web Crypto APIs — no Node.js-specific dependencies.
+
+| Runtime | Deploy target |
+|---------|--------------|
+| Cloudflare Workers | `wrangler deploy` |
+| Bun | `bun run src/index.ts` |
+| Deno | `deno run src/index.ts` |
+| Node.js | `node src/index.ts` |
+
+## Next steps
+
+- [Express quickstart](/docs/quickstart/express) — if you need Express compatibility
+- [Full Hono integration](/docs/integrations/hono) — complete API reference
+
+---
+
+# Ruby on Rails
+
+URL: https://clowk.in/docs/integrations/rails/
+
+> Full guide to Clowk authentication in Ruby on Rails: clowk gem config, per-tenant credentials, protected controllers, Hotwire views, SDK client and JWT.
+
+## Install
+
+Add Clowk to your Gemfile:
+
+```ruby
+gem 'clowk'
+```
+
+```bash
+bundle install
+```
+
+Requires Ruby >= 3.1 and Rails >= 7.0.
+
+## Configure
+
+Create an initializer with your keys:
+
+```ruby title="config/initializers/clowk.rb"
+Clowk.configure do |config|
+  config.publishable_key = ENV['CLOWK_PUBLISHABLE_KEY']
+  config.secret_key      = ENV['CLOWK_SECRET_KEY']
+end
+```
+
+### All configuration options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `publishable_key` | `nil` | Your instance publishable key |
+| `secret_key` | `nil` | Your instance secret key (for JWT verification) |
+| `mount_path` | `'/clowk'` | Path where the engine is mounted |
+| `callback_path` | `'/clowk/oauth/callback'` | OAuth callback path |
+| `cookie_key` | `'clowk_token'` | Cookie name for the JWT |
+| `session_key` | `:clowk` | Session key for storing auth data |
+| `token_param` | `:token` | Query parameter name for the token |
+| `issuer` | `'clowk'` | Expected JWT issuer claim |
+| `prefix_by` | `:clowk` | Prefix for generated helper methods |
+| `after_sign_in_path` | `'/'` | Redirect path after sign-in |
+| `after_sign_out_path` | `'/'` | Redirect path after sign-out |
+| `app_base_url` | `'https://app.clowk.in'` | Clowk app URL |
+| `api_base_url` | `'https://api.clowk.dev/client/v1'` | Clowk API URL |
+
+### Credentials that are not known at boot
+
+`Clowk.configure` is right when your keys come from the environment. Two common
+shapes do not work that way:
+
+- **Self-hosted products with a settings screen.** An operator pastes a
+  publishable key into your admin UI and expects sign-in to start working on the
+  next request — no redeploy, no new environment variable.
+- **Multi-tenant apps.** One process, one instance per tenant.
+
+For those there is one method — `Clowk.with_credentials`. It scopes the
+credentials to a block instead of the process:
+
+```ruby
+Clowk.with_credentials(publishable_key: 'pk_live_…') do
+  # sign-in URLs, JWKS, token verification and the SDK client
+  # all resolve against that instance in here
+end
+```
+
+`secret_key` and `subdomain_url` go in the same way and are both optional —
+RS256 needs no secret, and the auth domain is resolved from the publishable key
+when absent.
+
+In a controller, wire it with an `around_action` you name yourself:
+
+```ruby title="app/controllers/application_controller.rb"
+class ApplicationController < ActionController::Base
+  include Clowk::Authenticable
+
+  around_action :require_tenant_key!
+  before_action :authenticate_clowk_user!
+
+  private
+
+  def require_tenant_key!(&)
+    Clowk.with_credentials(publishable_key: Tenant.current.key, &)
+  end
+end
+```
+
+How you spell the block is yours too — `(&)`, `(&block)`, `(&action)`, or
+`{ yield }`. The examples here use `(&)`; nothing in the gem depends on it.
+
+`:allow_own_credentials!`, `:use_workspace_sso!` — the gem does not care and
+never looks for a method named its way. Where the credentials come from is
+equally yours: an environment variable, a settings row, the subdomain, a header.
+
+Pass `nil` and the block runs against whatever `Clowk.configure` set, so a
+request with no tenant needs no branch:
+
+```ruby
+def require_tenant_key!(&)
+  Clowk.with_credentials(Tenant.current&.clowk_credentials, &)
+end
+```
+
+That form takes a `Clowk::Credentials` object, for callers that already have one.
+The keyword form builds it for you, so the common case never has to name the
+class. The same call works in a job, a rake task or a script — there is nothing
+controller-specific about it.
+
+Nothing installs the filter for you. `around_action` has to wrap
+`authenticate_clowk_user!`, and where it sits among your own filters is your
+call — not something a gem should decide on your behalf.
+
+**There is deliberately no `Clowk.secret_key = …` setter.** A setter has no
+lifetime: one request raising between the assignment and its reset would leave
+that key installed for the whole process, and the secret key mints HS256 tokens
+for any subject. `with_credentials` restores the previous value even when the
+block raises, which is what makes the lifetime a property of the API rather than
+of your code's discipline.
+
+Scoping is fiber-based, so it survives streaming responses and async adapters.
+Scopes nest, and the inner one restores the outer. Apps that configure once at
+boot are unaffected — `Clowk.credentials` falls back to `Clowk.configure`, and
+explicitly passed arguments still win over both.
+
+## Mount the engine
+
+```ruby title="config/routes.rb"
+Rails.application.routes.draw do
+  mount Clowk::Engine => '/clowk'
+end
+```
+
+This adds four routes:
+
+| Path | Description |
+|------|-------------|
+| `/clowk/sign_in` | Redirects to the Clowk sign-in page |
+| `/clowk/sign_up` | Redirects to the Clowk sign-up page |
+| `/clowk/sign_out` | Clears session and cookie |
+| `/clowk/oauth/callback` | Receives the JWT from Clowk |
+
+## Include Authenticable
+
+Add the `Clowk::Authenticable` module to your `ApplicationController`:
+
+```ruby title="app/controllers/application_controller.rb"
+class ApplicationController < ActionController::Base
+  include Clowk::Authenticable
+end
+```
+
+This gives you three helper methods:
+
+| Method | Description |
+|--------|-------------|
+| `current_clowk` | Returns a `Clowk::Current` object or `nil` |
+| `authenticate_clowk!` | Requires authentication — redirects to sign-in or returns 401 for JSON |
+| `clowk_signed_in?` | Returns `true` if authenticated |
+
+## Protect controllers
+
+```ruby title="app/controllers/dashboard_controller.rb"
+class DashboardController < ApplicationController
+  before_action :authenticate_clowk!
+
+  def index
+    @user = current_clowk
+  end
+end
+```
+
+## The `Clowk::Current` object
+
+`current_clowk` returns a `Clowk::Current` instance with these accessors:
+
+```ruby
+current_clowk.id           # User UUID (from "sub" claim)
+current_clowk.email        # "jane@example.com"
+current_clowk.name         # "Jane Doe"
+current_clowk.avatar_url   # "https://lh3.googleusercontent.com/..."
+current_clowk.provider     # "google"
+current_clowk.instance_id  # "inst_abc123"
+current_clowk.app_id       # "app_xyz789"
+current_clowk[:custom]     # Access any JWT claim by key
+current_clowk.to_h         # Full payload as hash
+```
+
+## Protect specific actions
+
+```ruby title="app/controllers/posts_controller.rb"
+class PostsController < ApplicationController
+  before_action :authenticate_clowk!, only: [:create, :update, :destroy]
+
+  def index
+    @posts = Post.all
+  end
+
+  def create
+    @post = Post.create!(
+      title: params[:title],
+      author_email: current_clowk.email,
+      author_id: current_clowk.id
+    )
+
+    redirect_to @post
+  end
+end
+```
+
+## API-only controllers
+
+For API-only apps, `authenticate_clowk!` returns a JSON 401 response instead of redirecting:
+
+```ruby title="app/controllers/api/v1/base_controller.rb"
+class Api::V1::BaseController < ActionController::API
+  include Clowk::Authenticable
+
+  before_action :authenticate_clowk!
+end
+```
+
+The middleware extracts the token from (in order):
+1. Query parameter (`?token=eyJ...`)
+2. Authorization header (`Bearer eyJ...`)
+3. Cookie (`clowk_token`)
+
+## Views with Hotwire & Turbo
+
+```erb title="app/views/layouts/application.html.erb"
+<nav>
+  <% if clowk_signed_in? %>
+    <span>Hello, <%= current_clowk.name %></span>
+    <%= link_to "Sign out", clowk.sign_out_path, data: { turbo_method: :delete } %>
+  <% else %>
+    <%= link_to "Sign in", clowk.sign_in_path %>
+    <%= link_to "Sign up", clowk.sign_up_path %>
+  <% end %>
+</nav>
+```
+
+### Sending a form to `/sign_in`
+
+`/clowk/sign_in` answers with a redirect to your Clowk instance — a different
+origin. **Turbo cannot follow a cross-origin redirect.** It does not raise and
+it does not warn: the fetch is dropped, the page stays exactly as it was, and
+the submit looks like a button that does nothing. A later manual refresh works,
+which makes it read as flakiness rather than as a missing opt-out.
+
+Links are fine. If you submit a **form** that ends up at `/sign_in` — a settings
+screen that turns sign-in on, for instance — opt that form out of Turbo so the
+browser performs the navigation itself:
+
+```erb
+<%= form_with url: clowk.sign_in_path, method: :get, data: { turbo: false } do |form| %>
+  <%= form.submit "Sign in" %>
+<% end %>
+```
+
+The same applies to any of your own actions that redirect to `/sign_in` at the
+end — the redirect chain still terminates cross-origin.
+
+## SDK Client
+
+Use `Clowk::SDK::Client` to interact with the Clowk API from your backend:
+
+```ruby
+client = Clowk::SDK::Client.new
+
+client.tokens.verify(token: "eyJ...")
+client.users.find("user-uuid")
+client.users.search(email: "jane@example.com")
+```
+
+---
+
+# React
+
+URL: https://clowk.in/docs/integrations/react/
+
+> Full guide to Clowk authentication in React: ClowkProvider, the useAuth, useToken and useClowk hooks, sign-in buttons, protected routes and the JWT user.
+
+## Install
+
+```bash
+pnpm add @clowk/react
+```
+
+`@clowk/react` includes `@clowk/core` as a dependency.
+
+## Setup the provider
+
+Wrap your app with `ClowkProvider`:
+
+```tsx title="src/main.tsx"
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ClowkProvider } from '@clowk/react'
+import App from './App'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ClowkProvider publishableKey={import.meta.env.VITE_CLOWK_PUBLISHABLE_KEY}>
+      <App />
+    </ClowkProvider>
+  </StrictMode>
+)
+```
+
+### ClowkProvider props
+
+| Prop | Type | Description |
+|------|------|-------------|
+| `publishableKey` | `string` | Your Clowk publishable key |
+| `secretKey` | `string` | Secret key (server-side only) |
+| `tokenParam` | `string` | Query param name for token (default: `"token"`) |
+| `afterSignOutPath` | `string` | Redirect path after sign-out (default: `"/"`) |
+
+## Access the user
+
+Use the `useAuth` hook:
+
+```tsx title="src/App.tsx"
+import { useAuth } from '@clowk/react'
+
+function App() {
+  const { user, signedIn, isLoading, signOut } = useAuth()
+
+  if (isLoading) return <div>Loading...</div>
+  if (!signedIn) return <div>Not signed in</div>
+
+  return (
+    <div>
+      <p>Hello, {user?.name}</p>
+      <button onClick={signOut}>Sign out</button>
+    </div>
+  )
+}
+```
+
+### `useAuth()` return type
+
+```typescript
+interface ClowkAuthState {
+  user: JwtPayload | null
+  token: string | null
+  signedIn: boolean
+  isLoading: boolean
+  signOut: () => void
+}
+```
+
+The `user` object contains all JWT claims: `sub`, `email`, `name`, `avatar_url`, `provider`, `instance_id`, `app_id`.
+
+## Authentication buttons
+
+```tsx title="src/App.tsx"
+import { SignInButton, SignUpButton, SignOutButton, useAuth } from '@clowk/react'
+
+function App() {
+  const { signedIn, user, isLoading } = useAuth()
+
+  if (isLoading) return <div>Loading...</div>
+
+  if (!signedIn) {
+    return (
+      <div>
+        <SignInButton />
+        <SignUpButton />
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <p>Hello, {user?.name}</p>
+      <SignOutButton />
+    </div>
+  )
+}
+```
+
+All button components extend `ButtonHTMLAttributes` and accept a `redirectUri` prop:
+
+```tsx
+<SignInButton redirectUri="https://myapp.com/auth/callback">
+  Sign in with Clowk
+</SignInButton>
+```
+
+## Available hooks
+
+| Hook | Returns | Description |
+|------|---------|-------------|
+| `useAuth()` | `{ user, token, signedIn, isLoading, signOut }` | Auth state and actions |
+| `useToken()` | `string \| null` | The raw JWT string |
+| `useClowk()` | `ClowkClient` | API client instance for backend calls |
+
+## Protected routes
+
+```tsx title="src/components/ProtectedRoute.tsx"
+import { useAuth } from '@clowk/react'
+import { Navigate } from 'react-router-dom'
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { signedIn, isLoading } = useAuth()
+
+  if (isLoading) return <div>Loading...</div>
+  if (!signedIn) return <Navigate to="/sign-in" />
+
+  return children
+}
+```
+
+## How it works
+
+`ClowkProvider` watches for a `?token=` query parameter on mount. When detected (after an OAuth callback redirect), it stores the JWT, decodes the user, and clears the URL parameter. On subsequent loads, it reads the token from the `clowk_token` cookie.
+
+---
+
+# Next.js
+
+URL: https://clowk.in/docs/integrations/nextjs/
+
+> Full guide to Clowk authentication in Next.js: middleware to protect routes, auth() in Server Components and Route Handlers, and React client hooks.
+
+## Install
+
+```bash
+pnpm add @clowk/nextjs
+```
+
+`@clowk/nextjs` includes `@clowk/react` and `@clowk/core` as dependencies.
+
+## Environment variables
+
+```bash title=".env.local"
+NEXT_PUBLIC_CLOWK_PUBLISHABLE_KEY=pk_live_...
+CLOWK_SECRET_KEY=sk_live_...
+```
+
+## Middleware
+
+Protect routes with Next.js middleware:
+
+```typescript title="middleware.ts"
+import { clowkMiddleware } from '@clowk/nextjs'
+
+export default clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+  publicRoutes: ['/', '/sign-in', '/sign-up'],
+  signInUrl: '/sign-in',
+})
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+}
+```
+
+### Middleware options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `secretKey` | `string` | Secret key for JWT verification |
+| `publicRoutes` | `string[]` | Routes that don't require authentication |
+| `signInUrl` | `string` | Redirect URL for unauthenticated users |
+
+## Server Components
+
+Access the authenticated user in Server Components with the `auth()` function:
+
+```tsx title="app/dashboard/page.tsx"
+import { auth } from '@clowk/nextjs'
+import { redirect } from 'next/navigation'
+
+export default async function Dashboard() {
+  const { user, signedIn } = await auth({
+    secretKey: process.env.CLOWK_SECRET_KEY,
+  })
+
+  if (!signedIn) redirect('/sign-in')
+
+  return (
+    <div>
+      <h1>Hello, {user?.name}</h1>
+      <p>{user?.email}</p>
+    </div>
+  )
+}
+```
+
+### `auth()` return type
+
+```typescript
+interface AuthResult {
+  user: JwtPayload | null
+  token: string | null
+  signedIn: boolean
+}
+```
+
+## Route Handlers
+
+```typescript title="app/api/profile/route.ts"
+import { auth } from '@clowk/nextjs'
+import { NextResponse } from 'next/server'
+
+export async function GET() {
+  const { user, signedIn } = await auth({
+    secretKey: process.env.CLOWK_SECRET_KEY,
+  })
+
+  if (!signedIn) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  return NextResponse.json({ user })
+}
+```
+
+## Client Components
+
+`@clowk/nextjs` re-exports all `@clowk/react` components and hooks:
+
+```tsx title="components/header.tsx"
+'use client'
+
+import { SignInButton, SignOutButton, useAuth } from '@clowk/nextjs'
+
+export function Header() {
+  const { signedIn, user } = useAuth()
+
+  if (!signedIn) return <SignInButton />
+
+  return (
+    <div>
+      <span>{user?.name}</span>
+      <SignOutButton />
+    </div>
+  )
+}
+```
+
+Available client exports: `ClowkProvider`, `useAuth`, `useToken`, `useClowk`, `SignInButton`, `SignUpButton`, `SignOutButton`.
+
+---
+
+# Express
+
+URL: https://clowk.in/docs/integrations/express/
+
+> Full guide to Clowk authentication in Express: clowkMiddleware, requireAuth for protected routes, the req.auth JWT payload and token extraction.
+
+## Install
+
+```bash
+pnpm add @clowk/express @clowk/core
+```
+
+## Configure
+
+```typescript title="app.ts"
+import express from 'express'
+import { clowkMiddleware, requireAuth } from '@clowk/express'
+
+const app = express()
+```
+
+## Protect all routes
+
+Apply `clowkMiddleware` globally to decode the JWT on every request. The decoded payload is available on `req.auth`:
+
+```typescript
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/dashboard', (req, res) => {
+  res.json({ user: req.auth })
+})
+```
+
+### Middleware options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `secretKey` | `string` | Secret key for JWT verification |
+| `tokenParam` | `string` | Query param name (default: `"token"`) |
+| `cookieKey` | `string` | Cookie name (default: `"clowk_token"`) |
+
+## Protect specific routes
+
+Use `requireAuth()` to gate individual routes. It returns 401 if no valid token is found:
+
+```typescript
+app.get('/public', (req, res) => {
+  res.json({ message: 'This is public' })
+})
+
+app.get('/dashboard', requireAuth(), (req, res) => {
+  res.json({ user: req.auth })
+})
+```
+
+## `req.auth` type
+
+When a valid token is present, `req.auth` contains the decoded JWT payload:
+
+```typescript
+interface JwtPayload {
+  iss?: string       // "clowk"
+  sub?: string       // User UUID
+  email?: string     // "jane@example.com"
+  name?: string      // "Jane Doe"
+  avatar_url?: string
+  provider?: string  // "google" | "github" | "twitter" | "email"
+  instance_id?: string
+  app_id?: string
+  iat?: number
+  exp?: number
+}
+```
+
+With `clowkMiddleware`, `req.auth` is `null` if no token is found (soft auth). With `requireAuth`, the request is rejected with 401 before reaching your handler.
+
+## Token extraction
+
+The middleware extracts the JWT from (in order):
+
+1. **Query parameter** — `?token=eyJ...`
+2. **Authorization header** — `Bearer eyJ...`
+3. **Cookie** — `clowk_token`
+
+## Full example
+
+```typescript title="app.ts"
+import express from 'express'
+import { clowkMiddleware, requireAuth } from '@clowk/express'
+
+const app = express()
+
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/', (req, res) => {
+  res.json({ authenticated: !!req.auth })
+})
+
+app.get('/profile', requireAuth(), (req, res) => {
+  res.json({
+    id: req.auth?.sub,
+    email: req.auth?.email,
+    name: req.auth?.name,
+  })
+})
+
+app.listen(3000)
+```
+
+---
+
+# Hono
+
+URL: https://clowk.in/docs/integrations/hono/
+
+> Full guide to Clowk authentication in Hono: clowkMiddleware, requireAuth, the auth context, and deploys on Cloudflare Workers, Bun, Deno and Node.js.
+
+## Install
+
+```bash
+pnpm add @clowk/hono @clowk/core
+```
+
+## Configure
+
+```typescript title="src/index.ts"
+import { Hono } from 'hono'
+import { clowkMiddleware, requireAuth } from '@clowk/hono'
+
+const app = new Hono()
+```
+
+## Protect all routes
+
+Apply `clowkMiddleware` globally. The decoded JWT payload is available via `c.get('auth')`:
+
+```typescript
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/me', (c) => {
+  const auth = c.get('auth')
+
+  return c.json({ user: auth })
+})
+
+export default app
+```
+
+### Middleware options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `secretKey` | `string` | Secret key for JWT verification |
+| `tokenParam` | `string` | Query param name (default: `"token"`) |
+| `cookieKey` | `string` | Cookie name (default: `"clowk_token"`) |
+
+## Protect specific routes
+
+Use `requireAuth()` to gate routes. It returns 401 if no valid token is found:
+
+```typescript
+app.get('/public', (c) => {
+  return c.json({ message: 'This is public' })
+})
+
+app.get('/dashboard', requireAuth(), (c) => {
+  const auth = c.get('auth')
+
+  return c.json({ user: auth })
+})
+```
+
+## `c.get('auth')` type
+
+```typescript
+interface JwtPayload {
+  iss?: string       // "clowk"
+  sub?: string       // User UUID
+  email?: string     // "jane@example.com"
+  name?: string      // "Jane Doe"
+  avatar_url?: string
+  provider?: string  // "google" | "github" | "twitter" | "email"
+  instance_id?: string
+  app_id?: string
+  iat?: number
+  exp?: number
+}
+```
+
+With `clowkMiddleware`, `c.get('auth')` is `null` if no token is found (soft auth). With `requireAuth`, the request is rejected before reaching your handler.
+
+## Runtimes
+
+Hono + Clowk works on every runtime. `@clowk/core` uses native `fetch` and Web Crypto APIs — no Node.js-specific dependencies.
+
+| Runtime | Deploy target |
+|---------|--------------|
+| Cloudflare Workers | `wrangler deploy` |
+| Bun | `bun run src/index.ts` |
+| Deno | `deno run src/index.ts` |
+| Node.js | `node src/index.ts` |
+
+## Full example
+
+```typescript title="src/index.ts"
+import { Hono } from 'hono'
+import { clowkMiddleware, requireAuth } from '@clowk/hono'
+
+const app = new Hono()
+
+app.use(clowkMiddleware({
+  secretKey: process.env.CLOWK_SECRET_KEY,
+}))
+
+app.get('/', (c) => {
+  const auth = c.get('auth')
+
+  return c.json({ authenticated: !!auth })
+})
+
+app.get('/profile', requireAuth(), (c) => {
+  const auth = c.get('auth')
+
+  return c.json({
+    id: auth?.sub,
+    email: auth?.email,
+    name: auth?.name,
+  })
+})
+
+export default app
+```
+
+---
+
+# @clowk/core
+
+URL: https://clowk.in/docs/sdks/core/
+
+> @clowk/core is the runtime-agnostic base for every Clowk JavaScript SDK: config, errors, a fetch HTTP client, API client and JWT verification.
+
+## Install
+
+```bash
+npm install @clowk/core
+```
+
+## Overview
+
+The foundation package. Runtime-agnostic — works in Node.js, Bun, Deno, Cloudflare Workers, and browsers.
+
+**What it provides:**
+
+- Configuration singleton with sensible defaults
+- Error hierarchy (`ClowkError`, `ConfigurationError`, `InvalidStateError`, `InvalidTokenError`)
+- HTTP client built on native `fetch` with middleware stack (timeout, retry, logger)
+- SDK Client with resource-oriented API: `users`, `sessions`, `subdomains`, `tokens`
+- JWT verification (HS256 via jose) with issuer validation and expiration check
+- Token extraction (params, bearer header, cookie)
+
+## Configure
+
+```typescript
+import { configure } from '@clowk/core'
+
+configure({
+  publishableKey: 'pk_live_...',
+  secretKey: 'sk_live_...',
+})
+```
+
+## Verify a token
+
+```typescript
+import { verifyToken } from '@clowk/core'
+
+const user = await verifyToken(token)
+// => { id, email, name, provider, iat, exp }
+```
+
+## Architecture
+
+All Clowk SDKs depend on `@clowk/core`:
+
+```
+@clowk/core
+   ├── @clowk/sdk
+   ├── @clowk/react
+   ├── @clowk/express
+   ├── @clowk/hono
+   └── @clowk/nextjs
+```
+
+Framework packages are thin wrappers that adapt core to each framework's conventions.
+
+---
+
+# @clowk/sdk
+
+URL: https://clowk.in/docs/sdks/sdk/
+
+> @clowk/sdk re-exports everything from @clowk/core under one clean import path, for JavaScript apps that want a single dependency for Clowk authentication.
+
+## Install
+
+```bash
+npm install @clowk/sdk
+```
+
+## Overview
+
+Re-exports everything from `@clowk/core` under a clean import path. Use this if you want a single dependency instead of importing from `@clowk/core` directly.
+
+```typescript
+import { configure, verifyToken } from '@clowk/sdk'
+
+configure({
+  publishableKey: 'pk_live_...',
+  secretKey: 'sk_live_...',
+})
+
+const user = await verifyToken(token)
+```
+
+---
+
+# @clowk/react
+
+URL: https://clowk.in/docs/sdks/react/
+
+> @clowk/react gives React apps Clowk authentication: ClowkProvider, the useUser, useSession and useAuth hooks, and ready sign-in and sign-out buttons.
+
+## Install
+
+```bash
+npm install @clowk/react @clowk/core
+```
+
+## Overview
+
+React bindings for Clowk. Provides a context provider, hooks, and pre-built components for authentication flows.
+
+**What it provides:**
+
+- `ClowkProvider` — context provider that initializes the SDK
+- `useUser()` — access the current authenticated user
+- `useSession()` — access the current session
+- `useAuth()` — authentication actions (sign in, sign out)
+- `SignInButton` / `SignOutButton` — pre-built UI triggers
+
+## ClowkProvider
+
+Wrap your app with `ClowkProvider` to initialize the SDK:
+
+```tsx
+import { ClowkProvider } from '@clowk/react'
+
+function App() {
+  return (
+    <ClowkProvider publishableKey="pk_live_...">
+      <YourApp />
+    </ClowkProvider>
+  )
+}
+```
+
+## useUser
+
+Returns the current authenticated user or `null`:
+
+```tsx
+import { useUser } from '@clowk/react'
+
+function Profile() {
+  const { user, isLoaded } = useUser()
+
+  if (!isLoaded) return <div>Loading...</div>
+  if (!user) return <div>Not signed in</div>
+
+  return <div>Hello, {user.name}</div>
+}
+```
+
+### Return type
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `user` | `User \| null` | The authenticated user object |
+| `isLoaded` | `boolean` | Whether the user state has been resolved |
+
+## useSession
+
+Returns the current session:
+
+```tsx
+import { useSession } from '@clowk/react'
+
+function SessionInfo() {
+  const { session, isLoaded } = useSession()
+
+  if (!isLoaded) return null
+
+  return <div>Session ID: {session?.id}</div>
+}
+```
+
+## useAuth
+
+Authentication actions:
+
+```tsx
+import { useAuth } from '@clowk/react'
+
+function AuthControls() {
+  const { signIn, signOut, isSignedIn } = useAuth()
+
+  if (isSignedIn) {
+    return <button onClick={signOut}>Sign out</button>
+  }
+
+  return <button onClick={() => signIn('google')}>Sign in with Google</button>
+}
+```
+
+### Available providers
+
+Pass a provider name to `signIn()`:
+
+```tsx
+signIn('google')
+signIn('github')
+signIn('apple')
+signIn('microsoft')
+```
+
+## Next steps
+
+- [React quickstart](/docs/quickstart/react) — getting started guide
+- [@clowk/core reference](/docs/sdks/core) — foundation package
+
+---
+
+# @clowk/nextjs
+
+URL: https://clowk.in/docs/sdks/nextjs/
+
+> @clowk/nextjs adds Clowk authentication to Next.js App Router apps: middleware to protect routes, currentUser() in Server Components and client hooks.
+
+## Install
+
+```bash
+npm install @clowk/nextjs @clowk/core
+```
+
+## Overview
+
+Full Next.js integration with App Router support. Provides middleware, server components, and client hooks.
+
+**What it provides:**
+
+- `clowkMiddleware()` — Next.js middleware for route protection
+- `currentUser()` — server-side function to get the authenticated user
+- `ClowkProvider` — client-side provider (re-exported from `@clowk/react`)
+- `useUser()`, `useAuth()` — client hooks (re-exported from `@clowk/react`)
+
+## Middleware
+
+Protect routes with Next.js middleware:
+
+```typescript title="middleware.ts"
+import { clowkMiddleware } from '@clowk/nextjs/server'
+
+export default clowkMiddleware()
+
+export const config = {
+  matcher: [
+    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+  ],
+}
+```
+
+### Custom middleware logic
+
+```typescript title="middleware.ts"
+import { clowkMiddleware } from '@clowk/nextjs/server'
+
+export default clowkMiddleware((auth, req) => {
+  const { userId } = auth()
+
+  if (!userId && req.nextUrl.pathname.startsWith('/dashboard')) {
+    return auth().redirectToSignIn()
+  }
+})
+```
+
+## Server Components
+
+Access the user in server components:
+
+```typescript title="app/dashboard/page.tsx"
+import { currentUser } from '@clowk/nextjs/server'
+
+export default async function DashboardPage() {
+  const user = await currentUser()
+
+  if (!user) return <div>Not signed in</div>
+
+  return <div>Welcome, {user.name}</div>
+}
+```
+
+## Client Components
+
+Use hooks in client components:
+
+```tsx title="components/user-button.tsx"
+'use client'
+
+import { useUser, useAuth } from '@clowk/nextjs'
+
+export function UserButton() {
+  const { user } = useUser()
+  const { signOut } = useAuth()
+
+  if (!user) return null
+
+  return (
+    <button onClick={signOut}>
+      {user.name} — Sign out
+    </button>
+  )
+}
+```
+
+## Environment variables
+
+```bash title=".env.local"
+NEXT_PUBLIC_CLOWK_PUBLISHABLE_KEY=pk_live_...
+CLOWK_SECRET_KEY=sk_live_...
+```
+
+The Next.js package reads these automatically — no `configure()` call needed.
+
+## Next steps
+
+- [Next.js quickstart](/docs/quickstart/nextjs) — getting started guide
+- [@clowk/react reference](/docs/sdks/react) — client hooks and components
+- [@clowk/core reference](/docs/sdks/core) — foundation package
+
+---
+
+# @clowk/express
+
+URL: https://clowk.in/docs/sdks/express/
+
+> @clowk/express is Express middleware for Clowk authentication: it verifies the JWT, sets req.clowk.user, and lets you customize token lookup and errors.
+
+## Install
+
+```bash
+npm install @clowk/express @clowk/core
+```
+
+## Overview
+
+Express middleware that verifies JWTs and attaches the authenticated user to `req.clowk.user`.
+
+**What it provides:**
+
+- `ClowkExpressMiddleware()` — middleware factory
+- `req.clowk.user` — the decoded user after verification
+- `req.clowk.userId` — shortcut for the user ID
+
+## ClowkExpressMiddleware
+
+```javascript
+import { ClowkExpressMiddleware } from '@clowk/express'
+
+const auth = ClowkExpressMiddleware()
+```
+
+### Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `onError` | `(err, req, res, next) => void` | Returns 401 | Custom error handler |
+| `extractToken` | `(req) => string \| null` | Auto-detect | Custom token extractor |
+
+### Token extraction order
+
+The middleware looks for the JWT in this order:
+
+1. Query parameter: `?token=eyJ...`
+2. Cookie: `clowk_token`
+3. Authorization header: `Bearer eyJ...`
+
+## req.clowk
+
+After successful verification, `req.clowk` contains:
+
+```typescript
+interface ClowkRequest {
+  user: {
+    id: string
+    email: string
+    name: string
+    provider: string
+    iat: number
+    exp: number
+  }
+  userId: string
+}
+```
+
+## Error handling
+
+By default, invalid or missing tokens return a `401` response:
+
+```json
+{ "error": "Unauthorized" }
+```
+
+Customize with `onError`:
+
+```javascript
+const auth = ClowkExpressMiddleware({
+  onError: (err, req, res, next) => {
+    res.status(401).json({ error: err.message })
+  },
+})
+```
+
+## Next steps
+
+- [Express quickstart](/docs/quickstart/express) — getting started guide
+- [@clowk/core reference](/docs/sdks/core) — foundation package
+
+---
+
+# @clowk/hono
+
+URL: https://clowk.in/docs/sdks/hono/
+
+> @clowk/hono is Hono middleware for Clowk authentication that verifies the JWT and sets the user in context on Cloudflare Workers, Bun, Deno and Node.js.
+
+## Install
+
+```bash
+npm install @clowk/hono @clowk/core
+```
+
+## Overview
+
+Hono middleware that verifies JWTs and sets the authenticated user on the context. Works on every runtime Hono supports: Cloudflare Workers, Bun, Deno, and Node.js.
+
+**What it provides:**
+
+- `clowkAuth()` — middleware factory
+- `c.get('clowkUser')` — the decoded user after verification
+
+## clowkAuth
+
+```typescript
+import { clowkAuth } from '@clowk/hono'
+
+app.use('*', clowkAuth())
+```
+
+### Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `onError` | `(err, c) => Response` | Returns 401 JSON | Custom error handler |
+| `extractToken` | `(c) => string \| null` | Auto-detect | Custom token extractor |
+
+### Token extraction order
+
+The middleware looks for the JWT in this order:
+
+1. Query parameter: `?token=eyJ...`
+2. Cookie: `clowk_token`
+3. Authorization header: `Bearer eyJ...`
+
+## Context variables
+
+After successful verification:
+
+```typescript
+app.get('/me', (c) => {
+  const user = c.get('clowkUser')
+  // => { id, email, name, provider, iat, exp }
+
+  return c.json({ user })
+})
+```
+
+### User type
+
+```typescript
+interface ClowkUser {
+  id: string
+  email: string
+  name: string
+  provider: string
+  iat: number
+  exp: number
+}
+```
+
+## Error handling
+
+By default, invalid or missing tokens return:
+
+```json
+{ "error": "Unauthorized" }
+```
+
+Customize with `onError`:
+
+```typescript
+const auth = clowkAuth({
+  onError: (err, c) => {
+    return c.json({ error: err.message }, 401)
+  },
+})
+```
+
+## Runtimes
+
+| Runtime | Deploy target |
+|---------|--------------|
+| Cloudflare Workers | `wrangler deploy` |
+| Bun | `bun run src/index.ts` |
+| Deno | `deno run src/index.ts` |
+| Node.js | `node src/index.ts` |
+
+The `@clowk/core` package uses native `fetch` and Web Crypto APIs — no Node.js-specific dependencies.
+
+## Next steps
+
+- [Hono quickstart](/docs/quickstart/hono) — getting started guide
+- [@clowk/core reference](/docs/sdks/core) — foundation package
+
+---
+
+# How it works
+
+URL: https://clowk.in/docs/authentication/how-it-works/
+
+> How Clowk authentication works, from redirect to signed JWT: the broker model, OAuth providers, custom credentials, token delivery and verification.
+
+## The broker model
+
+Clowk is an **authentication broker**. Instead of embedding sign-in forms inside your app, Clowk handles the entire authentication flow on a hosted page and returns a signed JWT when the user is authenticated.
+
+Your app never touches OAuth credentials, token exchanges, or user creation logic. Clowk does all of that and gives you a JWT you can trust.
+
+## The flow
+
+```
+1. User clicks "Sign in" in your app
+2. Your app redirects to Clowk's hosted page
+   → https://yourapp.clowk.dev/sign-in?redirect_uri=https://yourapp.com/auth/callback
+
+3. User picks a provider (Google, GitHub, Twitter) or uses email/password
+4. Clowk handles the OAuth dance with the provider
+5. Clowk creates or finds the user, generates a JWT
+6. Clowk redirects back to your app with the token
+   → https://yourapp.com/auth/callback?token=eyJ...
+```
+
+Your backend verifies the JWT using your secret key and creates a session.
+
+## Built-in providers
+
+Clowk ships with built-in support for these providers — no configuration required beyond enabling them in the dashboard:
+
+| Provider | Scopes | Notes |
+|----------|--------|-------|
+| Google | `openid`, `email`, `profile` | Email always verified |
+| GitHub | `user:email`, `read:user` | Fetches primary verified email |
+| Twitter | `tweet.read`, `users.read` | Uses PKCE, email may not be available |
+| Apple | Coming soon | — |
+| Email & Password | — | bcrypt hashing, configurable password rules |
+
+Built-in providers use Clowk's own OAuth credentials by default. This means you can enable Google or GitHub sign-in without creating your own OAuth app — Clowk handles it.
+
+## Custom credentials
+
+If you want to use your own OAuth credentials (so the consent screen shows your app name and logo instead of Clowk's), you can configure **custom credentials** per provider per instance.
+
+Go to your Clowk dashboard → **Instance** → **SSO Connections** and set:
+
+| Setting | Description |
+|---------|-------------|
+| `use_custom_credentials` | Enable custom OAuth credentials for this provider |
+| `client_id` | Your OAuth Client ID |
+| `client_secret` | Your OAuth Client Secret (stored encrypted) |
+| `force_account_selector` | Force the provider to show the account picker (Google only) |
+| `block_subaddresses` | Reject emails with `+` in the local part |
+| `scopes` | Override the default scopes (optional) |
+
+When custom credentials are configured, Clowk uses them instead of the built-in ones. The rest of the flow stays the same — Clowk still handles the token exchange, user creation, and JWT generation.
+
+```
+Built-in:    User sees "Clowk wants to access your Google account"
+Custom:      User sees "YourApp wants to access your Google account"
+```
+
+You can mix and match — use built-in credentials for one provider and custom for another within the same instance.
+
+## JWT structure
+
+Every Clowk JWT contains these claims:
+
+```json
+{
+  "iss": "clowk",
+  "iat": 1711152000,
+  "exp": 1711155600,
+  "sub": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "avatar_url": "https://lh3.googleusercontent.com/...",
+  "provider": "google",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789"
+}
+```
+
+| Claim | Description |
+|-------|-------------|
+| `iss` | Always `"clowk"` |
+| `sub` | User ID (UUID) |
+| `email` | User email address |
+| `name` | Display name from the provider |
+| `avatar_url` | Profile picture URL |
+| `provider` | Which provider was used (`google`, `github`, `twitter`, `email`) |
+| `instance_id` | Your Clowk instance ID |
+| `app_id` | Your Clowk app ID |
+| `iat` | Issued at (Unix timestamp) |
+| `exp` | Expires at (1 hour after `iat`) |
+
+Tokens are signed with **HS256** using your instance's secret key.
+
+## Token delivery
+
+After authentication, Clowk redirects back to your `redirect_uri` with the token as a query parameter:
+
+```
+https://yourapp.com/auth/callback?token=eyJ...
+```
+
+The Clowk SDKs extract the token automatically from three sources (in order):
+
+1. **Query parameter** — `?token=eyJ...`
+2. **Authorization header** — `Bearer eyJ...`
+3. **Cookie** — `clowk_token=eyJ...`
+
+## Token verification
+
+You can verify tokens in two ways:
+
+**Locally (recommended)** — decode the JWT with your secret key. All Clowk SDKs do this automatically:
+
+```typescript
+import { JwtVerifier } from '@clowk/core'
+
+const verifier = new JwtVerifier({ secretKey: process.env.CLOWK_SECRET_KEY })
+const payload = await verifier.verify(token)
+```
+
+```ruby
+verifier = Clowk::JwtVerifier.new
+payload = verifier.verify(token)
+```
+
+**Via API** — send the token to Clowk for verification:
+
+```bash
+curl -X POST https://myapp.clowk.dev/api/v1/tokens/verify \
+  -H "X-Clowk-Secret-Key: sk_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "token": "eyJ..." }'
+```
+
+Local verification is faster because it doesn't require a network call. The API endpoint is useful when you don't have access to the secret key on the client.
+
+## What makes this different
+
+Unlike embedded authentication providers (Clerk, Auth0 Lock), Clowk never injects UI into your app. Your app redirects to Clowk, Clowk handles everything, and redirects back with a JWT. This means:
+
+- **No vendor CSS or JS** in your bundle
+- **No component lock-in** — switch providers without changing your UI
+- **Standard JWT** — works with any backend that can verify HS256 tokens
+- **Existing JWTs remain valid** even if Clowk is temporarily unavailable
+
+---
+
+# Email & Password
+
+URL: https://clowk.in/docs/authentication/email-password/
+
+> Add email and password sign-up and sign-in to your app with Clowk's hosted page: bcrypt hashing, password rules, email verification and password reset.
+
+## Overview
+
+Clowk supports email and password authentication alongside OAuth providers. Users can sign up with an email and password, then sign in with the same credentials.
+
+The entire flow happens on Clowk's hosted page — your app never handles passwords.
+
+## How it works
+
+1. User clicks "Sign up" in your app
+2. Your app redirects to Clowk's hosted sign-up page
+3. User enters their email and password
+4. Clowk creates the user account and generates a JWT
+5. Clowk redirects back to your app with the token
+
+Sign-in follows the same pattern — user enters credentials, Clowk verifies them and returns a JWT.
+
+## Password requirements
+
+- Minimum **8 characters** (configurable per instance via `min_password_length`)
+- Passwords are hashed with **bcrypt** (cost factor 12) before storage
+- Clowk never stores or logs plaintext passwords
+
+## Instance configuration
+
+You can control email/password behavior per instance in the Clowk dashboard:
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `allow_email_signin` | `true` | Allow sign-in with email |
+| `allow_email_signup` | `true` | Allow sign-up with email |
+| `allow_password_signin` | `true` | Allow password-based sign-in |
+| `require_password_signup` | `true` | Require password on sign-up |
+| `min_password_length` | `8` | Minimum password length |
+
+## Email verification
+
+When a user signs up with email and password, their `email_verified_at` field is `null` until they verify their email. Users who sign in via OAuth providers (Google, GitHub) have their email automatically verified.
+
+## JWT payload
+
+The JWT for email/password users includes `"provider": "email"`:
+
+```json
+{
+  "iss": "clowk",
+  "sub": "user-uuid",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "provider": "email",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789",
+  "iat": 1711152000,
+  "exp": 1711155600
+}
+```
+
+## Password reset
+
+1. User requests a password reset on the Clowk hosted page
+2. Clowk sends a reset link to the user's email
+3. User clicks the link and sets a new password
+4. Rate limited to **3 attempts per minute per email**
+
+---
+
+# Google
+
+URL: https://clowk.in/docs/authentication/google/
+
+> Set up Google sign-in with Clowk: create OAuth 2.0 credentials in Google Cloud Console, add the redirect URI, and get a JWT with a verified email.
+
+## Overview
+
+Clowk handles the entire Google OAuth 2.0 flow. Your app redirects to Clowk, Clowk redirects to Google, and when the user authorizes, Clowk creates the user and returns a JWT.
+
+## Setup
+
+### 1. Enable Google in Clowk
+
+Go to your Clowk dashboard and enable the Google provider for your instance. Enter your Google OAuth credentials.
+
+### 2. Create Google OAuth credentials
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+2. Create an **OAuth 2.0 Client ID** (Web application)
+3. Add the authorized redirect URI: `https://clowk.in/oauth/google/callback`
+4. Copy the **Client ID** and **Client Secret** into your Clowk dashboard
+
+### 3. Scopes
+
+Clowk requests these scopes by default:
+
+| Scope | Purpose |
+|-------|---------|
+| `openid` | OpenID Connect identity |
+| `email` | User email address |
+| `profile` | User name and profile picture |
+
+## OAuth flow
+
+```
+1. Your app → Clowk:
+   GET https://yourapp.clowk.in/sign-in?redirect_uri=https://yourapp.com/auth/callback
+
+2. Clowk → Google:
+   GET https://accounts.google.com/o/oauth2/v2/auth?
+     client_id=...&
+     scope=openid+email+profile&
+     state=...&
+     redirect_uri=https://clowk.in/oauth/google/callback
+
+3. Google → Clowk:
+   GET https://clowk.in/oauth/google/callback?code=...&state=...
+
+4. Clowk exchanges code for tokens, creates/finds user
+
+5. Clowk → Your app:
+   GET https://yourapp.com/auth/callback?token=eyJ...
+```
+
+## JWT payload
+
+```json
+{
+  "iss": "clowk",
+  "sub": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "avatar_url": "https://lh3.googleusercontent.com/a/...",
+  "provider": "google",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789",
+  "iat": 1711152000,
+  "exp": 1711155600
+}
+```
+
+Google users have `email_verified_at` set automatically since Google verifies email addresses during sign-in.
+
+---
+
+# Twitter
+
+URL: https://clowk.in/docs/authentication/twitter/
+
+> Set up Twitter (X) sign-in with Clowk using OAuth 2.0 with PKCE: developer portal setup, callback URL, scopes, and how Clowk handles missing emails.
+
+## Overview
+
+Clowk supports Twitter OAuth 2.0 with PKCE. Since Twitter does not always provide an email address, Clowk generates a placeholder email for Twitter users.
+
+## Setup
+
+### 1. Enable Twitter in Clowk
+
+Go to your Clowk dashboard and enable the Twitter provider for your instance.
+
+### 2. Create Twitter OAuth credentials
+
+1. Go to the [Twitter Developer Portal](https://developer.twitter.com/en/portal/dashboard)
+2. Create a project and app
+3. Enable **OAuth 2.0** in your app settings
+4. Set the callback URL to: `https://clowk.in/oauth/twitter/callback`
+5. Copy the **Client ID** and **Client Secret** into your Clowk dashboard
+
+### 3. Scopes
+
+Clowk requests these scopes:
+
+| Scope | Purpose |
+|-------|---------|
+| `tweet.read` | Basic read access |
+| `users.read` | Read user profile |
+| `offline.access` | Refresh token support |
+
+## PKCE
+
+Twitter requires PKCE (Proof Key for Code Exchange). Clowk handles this automatically — it generates a `code_verifier` and `code_challenge` for each OAuth request and stores them in the `OAuthState` record.
+
+## Email handling
+
+Twitter does not always return a user's email. When no email is available, Clowk generates a placeholder:
+
+```
+{twitter_uid}@clowk.noemail
+```
+
+You can check for this pattern in your app if you need a real email from Twitter users.
+
+## JWT payload
+
+```json
+{
+  "iss": "clowk",
+  "sub": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "email": "123456789@clowk.noemail",
+  "name": "janedoe",
+  "avatar_url": "https://pbs.twimg.com/profile_images/...",
+  "provider": "twitter",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789",
+  "iat": 1711152000,
+  "exp": 1711155600
+}
+```
+
+---
+
+# GitHub
+
+URL: https://clowk.in/docs/authentication/github/
+
+> Set up GitHub sign-in with Clowk: create a GitHub OAuth App, set the callback URL, add the client ID and secret, and read the JWT your app gets back.
+
+## Overview
+
+Clowk handles the GitHub OAuth 2.0 flow. Users authorize with their GitHub account, and Clowk returns a JWT with their profile information.
+
+## Setup
+
+### 1. Enable GitHub in Clowk
+
+Go to your Clowk dashboard and enable the GitHub provider for your instance.
+
+### 2. Create a GitHub OAuth App
+
+1. Go to [GitHub Developer Settings](https://github.com/settings/developers)
+2. Click **New OAuth App**
+3. Set the authorization callback URL to: `https://clowk.in/oauth/github/callback`
+4. Copy the **Client ID** and **Client Secret** into your Clowk dashboard
+
+### 3. Scopes
+
+Clowk requests these scopes:
+
+| Scope | Purpose |
+|-------|---------|
+| `user:email` | Read user email addresses |
+| `read:user` | Read user profile data |
+
+## OAuth flow
+
+```
+1. Your app → Clowk:
+   GET https://yourapp.clowk.in/sign-in?redirect_uri=https://yourapp.com/auth/callback
+
+2. Clowk → GitHub:
+   GET https://github.com/login/oauth/authorize?
+     client_id=...&
+     scope=user:email+read:user&
+     state=...&
+     redirect_uri=https://clowk.in/oauth/github/callback
+
+3. GitHub → Clowk:
+   GET https://clowk.in/oauth/github/callback?code=...&state=...
+
+4. Clowk exchanges code for tokens, creates/finds user
+
+5. Clowk → Your app:
+   GET https://yourapp.com/auth/callback?token=eyJ...
+```
+
+## JWT payload
+
+```json
+{
+  "iss": "clowk",
+  "sub": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "avatar_url": "https://avatars.githubusercontent.com/u/...",
+  "provider": "github",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789",
+  "iat": 1711152000,
+  "exp": 1711155600
+}
+```
+
+GitHub users have `email_verified_at` set automatically.
+
+---
+
+# Apple
+
+URL: https://clowk.in/docs/authentication/apple/
+
+> Sign in with Apple for Clowk is coming soon. See what the Apple ID integration will do and which providers (Google, GitHub, Twitter, email) work today.
+
+## Overview
+
+Allow users to sign in with their Apple ID. Apple Sign In support is coming soon to Clowk.
+
+## Status
+
+Apple Sign In is currently in development. Follow the Clowk changelog for updates.
+
+## What to expect
+
+When available, the Apple integration will:
+
+- Handle the full Sign in with Apple flow
+- Support Apple's private relay email (`abc123@privaterelay.appleid.com`)
+- Store the user's name from the first sign-in (Apple only sends it once)
+- Return a standard Clowk JWT with `"provider": "apple"`
+
+## Current providers
+
+While Apple support is being built, you can use:
+
+- [Google](/docs/authentication/google)
+- [GitHub](/docs/authentication/github)
+- [Twitter](/docs/authentication/twitter)
+- [Email & Password](/docs/authentication/email-password)
+
+---
+
+# Clowk vs Clerk
+
+URL: https://clowk.in/docs/concepts/clowk-vs-clerk/
+
+> Clowk vs Clerk compared: an authentication broker with a redirect flow and JWT versus an embedded-UI provider. Pricing, UI control and when to pick each.
+
+## The core difference
+
+**Clerk** is an authentication provider — it owns your sign-in UI, embeds components into your app, and charges per monthly active user (MAU).
+
+**Clowk** is an authentication broker — it handles the OAuth handshake through a redirect flow and returns a signed JWT. Your app controls the entire UI.
+
+## Comparison
+
+| | Clowk | Clerk |
+|---|---|---|
+| **Model** | Broker (redirect flow) | Provider (embedded UI) |
+| **UI ownership** | You own 100% | Clerk components |
+| **Pricing** | Free forever + PRO plan | Per-MAU billing |
+| **Frontend lock-in** | None | Clerk React components |
+| **JWT** | Standard HS256 signed JWT | Clerk session tokens |
+| **Token expiry** | 1 hour | Session-based |
+| **Self-hosted** | No — managed service | No — managed service |
+| **Open source** | No | Partial |
+| **Supported frameworks** | Rails, React, Next.js, Express, Hono | React, Next.js, Remix |
+| **Offline verification** | Yes — verify JWTs locally | Requires Clerk API |
+
+## How Clowk works
+
+1. Your app redirects to `yourapp.clowk.in/sign-in`
+2. User authenticates with Google, GitHub, Twitter, or email/password
+3. Clowk redirects back with a signed JWT (`?token=eyJ...`)
+4. Your backend verifies the JWT locally with your secret key
+
+No vendor JavaScript. No embedded iframes. No per-MAU costs.
+
+## How Clerk works
+
+1. You add `<SignIn />` component to your React app
+2. Clerk renders its own UI inside your app
+3. Clerk manages the session on their servers
+4. You access the user via Clerk's SDK
+
+Clerk controls the sign-in experience. You customize it through their dashboard.
+
+## When to choose Clowk
+
+- You want full control over sign-in/sign-up UI
+- You don't want per-MAU pricing
+- You need a simple OAuth broker, not a full identity platform
+- You're building with Rails, Hono, or any non-React stack
+- You want tokens that work offline (verify locally without calling an API)
+
+## When to choose Clerk
+
+- You want pre-built UI components
+- You need organization management, RBAC, or advanced features
+- You prefer a batteries-included approach
+
+---
+
+# OAuth
+
+URL: https://clowk.in/docs/concepts/oauth/
+
+> How Clowk runs the OAuth flow for Google, GitHub and Twitter: state for CSRF protection, PKCE, token exchange, profile fetching, user creation and JWT.
+
+## Overview
+
+Clowk acts as an OAuth proxy. Your app never talks to Google, GitHub, or Twitter directly. Clowk handles the authorization request, token exchange, profile fetching, and user creation — then returns a signed JWT.
+
+## The full flow
+
+```
+1. Your app redirects the user to Clowk:
+   GET https://yourapp.clowk.in/sign-in?redirect_uri=https://yourapp.com/callback
+
+2. Clowk generates a state token (CSRF protection) and redirects to the provider:
+   GET https://accounts.google.com/o/oauth2/v2/auth?
+     client_id=...&scope=openid+email+profile&state=...&redirect_uri=https://clowk.in/oauth/google/callback
+
+3. User authenticates with the provider
+
+4. Provider redirects back to Clowk with an authorization code:
+   GET https://clowk.in/oauth/google/callback?code=...&state=...
+
+5. Clowk validates the state, exchanges the code for tokens, fetches the user profile
+
+6. Clowk creates or finds the user, generates a JWT
+
+7. Clowk redirects back to your app with the token:
+   GET https://yourapp.com/callback?token=eyJ...
+```
+
+## State parameter (CSRF protection)
+
+Every OAuth request creates an `OAuthState` record with:
+
+- A unique `state` value (`SecureRandom.hex(32)` — 64 hex characters)
+- The `redirect_uri` your app provided
+- The `provider` being used
+- An expiration of **10 minutes**
+
+When the provider redirects back, Clowk validates that the `state` parameter matches a valid, non-expired record. If it doesn't match, the request is rejected.
+
+## PKCE (Twitter)
+
+Twitter requires PKCE (Proof Key for Code Exchange). Clowk handles this automatically:
+
+1. Generates a `code_verifier` (random 32 bytes)
+2. Computes a `code_challenge` (SHA-256 hash, base64url encoded)
+3. Sends the `code_challenge` in the authorization request
+4. Sends the `code_verifier` when exchanging the authorization code
+
+The `code_verifier` is stored in the `OAuthState` record alongside the `state` token.
+
+## Provider scopes
+
+| Provider | Scopes | What Clowk receives |
+|----------|--------|---------------------|
+| Google | `openid`, `email`, `profile` | Email, name, profile picture |
+| GitHub | `user:email`, `read:user` | Email (primary verified), name, avatar |
+| Twitter | `tweet.read`, `users.read` | Username, name, profile picture (no email) |
+
+## Token exchange
+
+After the user authorizes, the provider redirects back to Clowk with an authorization code. Clowk exchanges this code for access tokens:
+
+| Provider | Token endpoint |
+|----------|----------------|
+| Google | `https://oauth2.googleapis.com/token` |
+| GitHub | `https://github.com/login/oauth/access_token` |
+| Twitter | `https://api.twitter.com/2/oauth2/token` |
+
+## Profile fetching
+
+With the access token, Clowk fetches the user's profile:
+
+| Provider | Profile endpoint |
+|----------|-----------------|
+| Google | `https://www.googleapis.com/oauth2/v3/userinfo` |
+| GitHub | `https://api.github.com/user` + `https://api.github.com/user/emails` |
+| Twitter | `https://api.twitter.com/2/users/me` |
+
+All profiles are normalized to: `uid`, `email`, `name`, `avatar_url`.
+
+## User creation
+
+After fetching the profile, Clowk:
+
+1. Looks for an existing identity (provider + UID) within your instance
+2. If found — updates the user's name and avatar, refreshes tokens
+3. If not found — creates a new user (or links to an existing user with the same email)
+4. Stores the identity with `access_token`, `refresh_token`, and `token_expires_at`
+
+Users are scoped to your instance. The same email in two different instances creates two separate users.
+
+## Email handling
+
+- **Google** — always returns a verified email
+- **GitHub** — Clowk fetches the primary verified email via the `/user/emails` endpoint
+- **Twitter** — does not return an email. Clowk generates a placeholder: `{twitter_uid}@clowk.noemail`
+
+## Custom credentials
+
+Each instance can use its own OAuth credentials per provider. Configure them in the Clowk dashboard under **SSO Connections**. If no custom credentials are set, Clowk falls back to global credentials.
+
+## JWT generation
+
+After successful authentication, Clowk generates a JWT signed with your instance's secret key:
+
+```json
+{
+  "iss": "clowk",
+  "iat": 1711152000,
+  "exp": 1711155600,
+  "sub": "user-uuid",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "avatar_url": "https://...",
+  "provider": "google",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789"
+}
+```
+
+The token expires in **1 hour**. It's signed with **HS256** and can be verified locally using your secret key.
+
+---
+
+# Session
+
+URL: https://clowk.in/docs/concepts/session/
+
+> How the clowk gem manages sessions in Rails: callback flow, Rails session and HTTP-only cookie, current_clowk, sign-out and JWT expiry, plus the JS SDKs.
+
+## Overview
+
+When a user authenticates through Clowk, your Rails app receives a JWT. The `clowk` gem handles session management automatically — it verifies the token, stores the user data in the Rails session, and sets an HTTP-only cookie.
+
+## The callback flow
+
+After the user authenticates on Clowk's hosted page, they are redirected back to your app:
+
+```http
+GET /clowk/oauth/callback?token=eyJ...&state=abc123
+```
+
+The `clowk` gem's callback controller:
+
+1. **Validates the state** — compares the `state` parameter against the value stored in the session before the redirect (CSRF protection)
+2. **Verifies the JWT** — decodes the token with your secret key (HS256), checks the issuer and expiration
+3. **Resets the session** — clears any previous session data to prevent session fixation
+4. **Persists the new session** — stores the token and decoded payload in the Rails session and sets a cookie
+
+## What gets stored
+
+### Rails session
+
+```ruby
+session[:clowk] = {
+  token: "eyJ...",
+  user: {
+    sub: "user-uuid",
+    email: "jane@example.com",
+    name: "Jane Doe",
+    avatar_url: "https://...",
+    provider: "google",
+    instance_id: "inst_abc123",
+    app_id: "app_xyz789"
+  },
+  signed_in_at: 1711152000
+}
+```
+
+The session key is configurable via `config.session_key` (default: `:clowk`).
+
+### HTTP-only cookie
+
+```http
+Set-Cookie: clowk_token=eyJ...; HttpOnly; SameSite=Lax; Secure
+```
+
+The cookie stores the raw JWT token as a fallback. It's:
+- **HttpOnly** — not accessible via JavaScript
+- **SameSite=Lax** — protects against CSRF
+- **Secure** — only sent over HTTPS (when the request is SSL)
+
+The cookie name is configurable via `config.cookie_key` (default: `"clowk_token"`).
+
+## Reading the session
+
+When you call `current_clowk`, the gem reads the session in this order:
+
+1. **Rails session first** — checks `session[:clowk][:user]` for the cached payload
+2. **Token extraction fallback** — if the session is empty, extracts the token from:
+   - Query parameter (`?token=eyJ...`)
+   - Authorization header (`Bearer eyJ...`)
+   - Cookie (`clowk_token`)
+3. **Verifies and re-persists** — if a token is found via extraction, verifies it and saves it back to the session
+
+```ruby
+current_clowk         # => Clowk::Current object or nil
+current_clowk.email   # => "jane@example.com"
+current_clowk.name    # => "Jane Doe"
+current_clowk.id      # => "user-uuid" (from the "sub" claim)
+```
+
+The result is cached in `@clowk_current_resource` for the duration of the request.
+
+## Sign-out
+
+When the user signs out (via `/clowk/sign_out`):
+
+```ruby
+def clowk_sign_out!
+  session.delete(:clowk)           # Remove session data
+  cookies.delete('clowk_token')    # Remove the cookie
+  @clowk_current_resource = nil    # Clear the request cache
+end
+```
+
+After sign-out, `current_clowk` returns `nil` and `clowk_signed_in?` returns `false`.
+
+## Token expiration
+
+Clowk JWTs expire after **1 hour**. When a token expires:
+
+- `current_clowk` returns `nil` (the `JwtVerifier` raises `InvalidTokenError`, which is caught and returns `nil`)
+- `authenticate_clowk!` redirects to the sign-in page (or returns 401 for JSON requests)
+- The user needs to sign in again through the Clowk hosted page
+
+The session data (stored in the Rails session) does not have its own TTL — it relies on the JWT expiration for validity.
+
+## Session flow diagram
+
+```
+Sign-in:
+  1. User clicks sign-in → redirect to Clowk
+  2. Clowk authenticates → redirect back with ?token=eyJ...
+  3. Callback controller verifies JWT
+  4. Stores { token, user, signed_in_at } in session[:clowk]
+  5. Sets clowk_token cookie (HttpOnly, Secure, SameSite=Lax)
+  6. Redirects to after_sign_in_path
+
+Subsequent requests:
+  1. current_clowk reads session[:clowk][:user]
+  2. Returns Clowk::Current object with id, email, name, etc.
+
+Sign-out:
+  1. User visits /clowk/sign_out
+  2. Deletes session[:clowk] and clowk_token cookie
+  3. Redirects to after_sign_out_path
+```
+
+## JavaScript SDKs
+
+The JavaScript SDKs (`@clowk/react`, `@clowk/nextjs`) manage sessions differently:
+
+- **React** — `ClowkProvider` watches for `?token=` on mount, stores the JWT in a cookie (`clowk_token`), and decodes the user payload into React state
+- **Next.js** — `clowkMiddleware` reads the token from cookies or headers on each request. `auth()` verifies the token server-side and returns `{ user, token, signedIn }`
+- **Express / Hono** — `clowkMiddleware` extracts and verifies the token on each request. No server-side session is maintained — the JWT itself is the session
+
+In all cases, the token is the single source of truth. When it expires, the user must re-authenticate.
+
+---
+
+# API Overview
+
+URL: https://clowk.in/docs/api/overview/
+
+> Overview of the Clowk REST API for developers: base URL per instance subdomain, secret key authentication, response format, endpoints and status codes.
+
+## Base URL
+
+```
+https://{{subdomain}}.clowk.dev/api/v1
+```
+
+Each subdomain maps to a specific **instance** within your organization. This is Clowk's multi-tenant isolation layer — every API request is scoped to the instance identified by the subdomain, so users, tokens, and credentials from one instance can never leak into another.
+
+For example, if your organization has a `staging` and a `production` instance:
+
+```
+https://staging.clowk.dev/api/v1/tokens/verify
+https://production.clowk.dev/api/v1/tokens/verify
+```
+
+Each instance has its own `publishable_key`, `secret_key`, users, OAuth credentials, and allowed redirect URIs. The subdomain is resolved from your publishable key when you create the instance in the Clowk dashboard.
+
+## Authentication
+
+All API requests require your **secret key**. You can pass it in one of two ways:
+
+**Custom header (recommended)**
+
+```bash
+curl -X POST https://myapp.clowk.dev/api/v1/tokens/verify \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+**Bearer token**
+
+```bash
+curl -X POST https://myapp.clowk.dev/api/v1/tokens/verify \
+  -H "Authorization: Bearer sk_live_..."
+```
+
+Your secret key is available in the Clowk dashboard under your instance settings. Never expose it in client-side code.
+
+## Multi-tenant architecture
+
+Clowk organizes resources in a hierarchy:
+
+```
+Organization
+└── Workspace
+    └── App
+        └── Instance (development, production, ...)
+            ├── Users
+            ├── Identities
+            ├── OAuth credentials
+            └── Secret key / Publishable key
+```
+
+Each instance gets its own subdomain (`myapp.clowk.dev`) and its own key pair. The secret key authenticates API requests and signs JWTs. The publishable key identifies the instance in client-side code (sign-in redirects, SDK configuration).
+
+Data is fully isolated between instances. A user in `staging.clowk.dev` is a completely separate record from a user with the same email in `production.clowk.dev`.
+
+## Response format
+
+All successful responses follow the same envelope:
+
+```json
+{
+  "id": "uuid",
+  "resource": "user | token | instance",
+  "data": {}
+}
+```
+
+Collection endpoints return an array of items with the same shape:
+
+```json
+[
+  { "id": "uuid", "resource": "user", "data": { ... } }
+]
+```
+
+Errors are flat — no envelope:
+
+```json
+{ "error": "Missing token" }
+```
+
+## Endpoints
+
+### Bootstrap — `api.clowk.dev`
+
+Accessible without knowing the instance subdomain. Authenticates via `X-Clowk-Publishable-Key` or `X-Clowk-Secret-Key`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/v1/instances/search` | Resolve subdomain URL from a publishable key |
+
+### Instance API — `{{subdomain}}.clowk.dev`
+
+All endpoints require `X-Clowk-Secret-Key`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/v1/tokens/verify` | Verify a JWT and return the user |
+| `GET` | `/api/v1/users` | List all users in the instance |
+| `GET` | `/api/v1/users/:id` | Get a user by ID |
+| `GET` | `/api/v1/users/search` | Search users by field |
+| `DELETE` | `/api/v1/users/:id` | Delete a user |
+
+## Error format
+
+All errors return a JSON object with an `error` field:
+
+```json
+{
+  "error": "Missing token"
+}
+```
+
+## Status codes
+
+| Code | Meaning |
+|------|---------|
+| `200` | Success |
+| `400` | Bad request — missing or malformed parameter |
+| `401` | Unauthorized — invalid or missing secret key / token |
+| `404` | Not found — user does not exist or belongs to another instance |
+
+## SDK wrappers
+
+You don't need to call the API directly. The Clowk SDKs handle token verification and user lookup for you:
+
+- **Ruby:** `Clowk::JwtVerifier` verifies tokens locally using your secret key
+- **JavaScript:** `JwtVerifier` from `@clowk/core` does the same
+- **Express / Hono:** `clowkMiddleware()` and `requireAuth()` handle extraction and verification automatically
+- **Next.js:** `auth()` and `clowkMiddleware()` verify tokens server-side
+
+---
+
+# Resolve Instance
+
+URL: https://clowk.in/docs/api/resolve-instance/
+
+> Resolve your Clowk instance subdomain URL from a publishable key with the bootstrap endpoint GET /api/v1/instances/search, as the SDKs do automatically.
+
+## GET /api/v1/instances/search
+
+Resolves an instance's subdomain URL from a publishable key. This is the **bootstrap endpoint** — used when your application only knows the `publishable_key` and needs to discover the full subdomain URL before making instance-specific API calls.
+
+This endpoint is available at `api.clowk.dev` and does not require knowing the subdomain in advance.
+
+## Request
+
+```bash
+curl "https://api.clowk.dev/api/v1/instances/search?query=publishable_key:pk_live_..." \
+  -H "X-Clowk-Publishable-Key: pk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Publishable-Key` | Yes* | Your instance publishable key |
+| `X-Clowk-Secret-Key` | Yes* | Or use secret key instead |
+
+\* Either key is accepted.
+
+### Query parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `query` | `string` | Must include `publishable_key:pk_...` |
+
+## Response
+
+### 200 — Instance found
+
+```json
+{
+  "id": "inst-a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "resource": "instance",
+  "data": {
+    "publishable_key": "pk_live_abc123",
+    "url": "https://myapp.clowk.dev",
+    "subdomain": "myapp"
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `string` | Instance UUID |
+| `resource` | `string` | Always `"instance"` |
+| `data.publishable_key` | `string` | The publishable key |
+| `data.url` | `string \| null` | Full subdomain URL (null if not yet active) |
+| `data.subdomain` | `string \| null` | Subdomain name (null if not yet active) |
+
+### 400 — Missing publishable_key
+
+```json
+{ "error": "publishable_key is required in query" }
+```
+
+### 404 — Not found
+
+```json
+{ "error": "Instance not found" }
+```
+
+## How the SDKs use this
+
+The Clowk SDKs call this endpoint automatically when `publishableKey` is configured but `subdomainUrl` is not. The resolved URL is cached for 60 seconds.
+
+```typescript
+// JavaScript — automatic bootstrap
+Clowk.configure({ publishableKey: 'pk_live_...' })
+
+// The SDK resolves the subdomain URL on first use
+const resolver = new SubdomainResolver()
+const url = await resolver.resolveUrl() // calls this endpoint
+```
+
+```ruby
+# Ruby — automatic bootstrap
+Clowk.configure do |config|
+  config.publishable_key = 'pk_live_...'
+end
+
+# Clowk::Subdomain.resolve_url! calls this endpoint
+url = Clowk::Subdomain.resolve_url!
+```
+
+---
+
+# Verify Token
+
+URL: https://clowk.in/docs/api/verify-token/
+
+> Verify a Clowk JWT and get the signed-in user with POST /api/v1/tokens/verify, plus the JWT payload and claims, signed with HS256 by your secret key.
+
+## POST /api/v1/tokens/verify
+
+Verifies a Clowk JWT and returns the associated user. The token must belong to the same instance as the secret key used for authentication.
+
+## Request
+
+```bash
+curl -X POST https://myapp.clowk.dev/api/v1/tokens/verify \
+  -H "Content-Type: application/json" \
+  -H "X-Clowk-Secret-Key: sk_live_..." \
+  -d '{ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }'
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+| `Content-Type` | Yes | `application/json` |
+
+### Body
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `token` | `string` | Yes | The JWT to verify |
+
+## Response
+
+### 200 — Token valid
+
+```json
+{
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "resource": "token",
+  "data": {
+    "valid": true,
+    "email": "jane@example.com",
+    "name": "Jane Doe",
+    "avatar_url": "https://lh3.googleusercontent.com/...",
+    "provider": "google"
+  }
+}
+```
+
+### 400 — Missing token
+
+```json
+{
+  "error": "Missing token"
+}
+```
+
+### 401 — Invalid token
+
+```json
+{
+  "valid": false,
+  "error": "Token invalid signature"
+}
+```
+
+This also returns `401` if the token belongs to a different instance:
+
+```json
+{
+  "valid": false,
+  "error": "Token does not belong to this instance"
+}
+```
+
+### 404 — User not found
+
+```json
+{
+  "error": "User not found"
+}
+```
+
+## JWT payload structure
+
+When you decode a Clowk JWT, the payload contains:
+
+```json
+{
+  "iss": "clowk",
+  "iat": 1711152000,
+  "exp": 1711155600,
+  "sub": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "avatar_url": "https://lh3.googleusercontent.com/...",
+  "provider": "google",
+  "instance_id": "inst_abc123",
+  "app_id": "app_xyz789"
+}
+```
+
+| Claim | Description |
+|-------|-------------|
+| `iss` | Always `"clowk"` |
+| `sub` | User ID (UUID) |
+| `email` | User email address |
+| `name` | User display name |
+| `avatar_url` | Profile picture URL from the OAuth provider |
+| `provider` | Authentication provider (`google`, `github`, `twitter`, `email`) |
+| `instance_id` | Your Clowk instance ID |
+| `app_id` | Your Clowk app ID |
+| `iat` | Issued at (Unix timestamp) |
+| `exp` | Expires at (Unix timestamp, 1 hour after `iat`) |
+
+Tokens are signed with HS256 using your instance's secret key.
+
+---
+
+# List Users
+
+URL: https://clowk.in/docs/api/list-users/
+
+> List all users in your Clowk instance with the GET /api/v1/users REST endpoint, authenticated with your secret key in the X-Clowk-Secret-Key header.
+
+## GET /api/v1/users
+
+Returns all users that belong to the instance associated with your secret key.
+
+## Request
+
+```bash
+curl https://myapp.clowk.dev/api/v1/users \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+## Response
+
+### 200 — Success
+
+```json
+[
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "resource": "user",
+    "data": {
+      "email": "jane@example.com",
+      "name": "Jane Doe",
+      "avatar_url": "https://lh3.googleusercontent.com/...",
+      "email_verified": true,
+      "providers": ["google"],
+      "created_at": "2026-03-20T10:30:00Z"
+    }
+  }
+]
+```
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+---
+
+# Get User
+
+URL: https://clowk.in/docs/api/get-user/
+
+> Fetch one Clowk user by UUID with GET /api/v1/users/:id using your secret key: email, name, avatar, email verification and connected OAuth providers.
+
+## GET /api/v1/users/:id
+
+Retrieves a user by UUID. Only returns users that belong to the instance associated with your secret key.
+
+## Request
+
+```bash
+curl https://myapp.clowk.dev/api/v1/users/a1b2c3d4-e5f6-7890-abcd-ef1234567890 \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Path parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `string` | User UUID |
+
+## Response
+
+### 200 — User found
+
+```json
+{
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "resource": "user",
+  "data": {
+    "email": "jane@example.com",
+    "name": "Jane Doe",
+    "avatar_url": "https://lh3.googleusercontent.com/...",
+    "email_verified": true,
+    "providers": ["google", "github"],
+    "created_at": "2026-03-20T10:30:00Z"
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `string` | User UUID (top-level) |
+| `resource` | `string` | Always `"user"` |
+| `data.email` | `string` | User email |
+| `data.name` | `string` | Display name |
+| `data.avatar_url` | `string \| null` | Profile picture URL |
+| `data.email_verified` | `boolean` | Whether the email has been verified |
+| `data.providers` | `string[]` | List of connected OAuth providers |
+| `data.created_at` | `string` | ISO 8601 timestamp |
+
+### 401 — Unauthorized
+
+```json
+{
+  "error": "Missing secret key"
+}
+```
+
+### 404 — User not found
+
+```json
+{
+  "error": "User not found"
+}
+```
+
+Returns `404` if the user does not exist or belongs to a different instance.
+
+---
+
+# Search Users
+
+URL: https://clowk.in/docs/api/search-users/
+
+> Search Clowk users with GET /api/v1/users/search, filtering by email, name and creation or verification dates with wildcards, negation and OR logic.
+
+## GET /api/v1/users/search
+
+Searches users in the instance using a structured query language. Filters are space-separated tokens and support exact match, wildcards, negation, OR logic, and date range comparisons.
+
+## Request
+
+```bash
+curl "https://myapp.clowk.dev/api/v1/users/search?query=email:*%40gmail.com%20-email:*test*" \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Query parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `query` | `string` | Space-separated search tokens |
+
+See the full [Search Operators reference](/docs/api/search-operators) for all supported syntax.
+
+## Query syntax
+
+### Operators
+
+| Syntax | Behavior | Example |
+|--------|----------|---------|
+| `field:value` | Exact match | `email:jane@example.com` |
+| `field:value*` | Starts with | `email:jane*` |
+| `field:*value` | Ends with | `email:*@gmail.com` |
+| `field:*value*` | Contains | `email:*gmail*` |
+| `field>value` | Greater than | `created_at>2026-01-01` |
+| `field<value` | Less than | `created_at<2026-01-01` |
+| `field>=value` | Greater than or equal | `created_at>=2026-01-01` |
+| `field<=value` | Less than or equal | `created_at<=2026-01-01` |
+| `-field:value` | Negation (NOT) | `-email:*test*` |
+
+### OR — same field repeated
+
+Repeating the same field produces an `OR` between the values:
+
+```
+email:alice@example.com email:bob@example.com
+```
+
+→ returns users matching either email.
+
+### Supported fields
+
+Any column on the `users` table can be used as a filter. Sensitive fields like `password_digest` are always excluded.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `email` | string | Supports wildcards |
+| `name` | string | Supports wildcards |
+| `created_at` | datetime | Supports `>`, `<`, `>=`, `<=` |
+| `updated_at` | datetime | Supports `>`, `<`, `>=`, `<=` |
+| `email_verified_at` | datetime | Filter by verification date |
+
+> Spaces are token separators. Multi-word values require wildcards — use `name:*Doe*` instead of `name:Jane Doe`.
+
+## Examples
+
+**Exact email match:**
+```
+?query=email:jane@example.com
+```
+
+**All Gmail users:**
+```
+?query=email:*@gmail.com
+```
+
+**Users whose name contains "Silva":**
+```
+?query=name:*Silva*
+```
+
+**Gmail or Yahoo users created after January 2026:**
+```
+?query=email:*@gmail.com email:*@yahoo.com created_at>2026-01-01
+```
+
+**Exclude test/staging emails:**
+```
+?query=-email:*test* -email:*staging*
+```
+
+## Response
+
+### 200 — Success
+
+Returns a filtered array. Same shape as [List Users](/docs/api/list-users).
+
+```json
+[
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "resource": "user",
+    "data": {
+      "email": "jane@example.com",
+      "name": "Jane Doe",
+      "avatar_url": "https://lh3.googleusercontent.com/...",
+      "email_verified": true,
+      "providers": ["google"],
+      "created_at": "2026-03-20T10:30:00Z"
+    }
+  }
+]
+```
+
+Returns an empty array `[]` when no users match the query.
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+## SDK usage
+
+```ruby
+# Ruby — exact match via hash
+client.users.search(email: "jane@example.com")
+
+# Ruby — raw query string
+client.users.search("email:*@gmail.com created_at>2026-01-01")
+
+# Ruby — exclude test emails
+client.users.search("-email:*test*")
+```
+
+```typescript
+// JavaScript — exact match via object
+await client.users.search({ email: 'jane@example.com' })
+
+// JavaScript — raw query string
+await client.users.search('email:*@gmail.com created_at>2026-01-01')
+
+// JavaScript — exclude test emails
+await client.users.search('-email:*test*')
+```
+
+---
+
+# Delete User
+
+URL: https://clowk.in/docs/api/delete-user/
+
+> Delete a user and all linked identities from a Clowk instance with the DELETE /api/v1/users/:id endpoint, authenticated by your secret key.
+
+## DELETE /api/v1/users/:id
+
+Permanently deletes a user and all associated identities. This action cannot be undone.
+
+## Request
+
+```bash
+curl -X DELETE https://myapp.clowk.dev/api/v1/users/a1b2c3d4-e5f6-7890-abcd-ef1234567890 \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Path parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `string` | User UUID |
+
+## Response
+
+### 200 — Deleted
+
+```json
+{
+  "deleted": true,
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+}
+```
+
+### 404 — User not found
+
+```json
+{ "error": "User not found" }
+```
+
+---
+
+# List Sessions
+
+URL: https://clowk.in/docs/api/list-sessions/
+
+> List every active and revoked session in your Clowk instance with GET /api/v1/sessions, with provider, IP, geo data and sign-in timestamps.
+
+## GET /api/v1/sessions
+
+Returns all sessions (active and revoked) that belong to the instance associated with your secret key, ordered by most recent sign-in.
+
+## Request
+
+```bash
+curl https://myapp.clowk.dev/api/v1/sessions \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+## Response
+
+### 200 — Success
+
+```json
+[
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "resource": "session",
+    "data": {
+      "session_id": "clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "user_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "provider": "google",
+      "name": "Jane Doe",
+      "email": "jane@example.com",
+      "ip_address": "203.0.113.42",
+      "geo_data": {},
+      "logged_in_at": "2026-03-20T10:30:00Z",
+      "last_signin_at": "2026-03-20T10:30:00Z",
+      "revoked_at": null,
+      "active": true
+    }
+  }
+]
+```
+
+### Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `session_id` | `string` | Unique session identifier (`clk_session_UUID`) |
+| `user_id` | `string` | UUID of the user who owns the session |
+| `provider` | `string` | Auth provider used: `google`, `github`, `twitter`, `password` |
+| `name` | `string` | User's display name at sign-in time |
+| `email` | `string` | User's email at sign-in time |
+| `ip_address` | `string` | IP address from which the session was created |
+| `geo_data` | `object` | Geographic data derived from the IP (if available) |
+| `logged_in_at` | `string` | ISO 8601 timestamp of the initial sign-in |
+| `last_signin_at` | `string` | ISO 8601 timestamp of the most recent sign-in |
+| `revoked_at` | `string \| null` | ISO 8601 timestamp of revocation, or `null` if active |
+| `active` | `boolean` | `true` if the session has not been revoked |
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+---
+
+# Get Session
+
+URL: https://clowk.in/docs/api/get-session/
+
+> Fetch a single Clowk session by its session_id with GET /api/v1/sessions/:id, including provider, IP address, sign-in times and revoked status.
+
+## GET /api/v1/sessions/:id
+
+Retrieves a single session by its `session_id` (`clk_session_UUID`). Only returns sessions that belong to the instance associated with your secret key.
+
+## Request
+
+```bash
+curl https://myapp.clowk.dev/api/v1/sessions/clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890 \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Path parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `string` | The `session_id` value (format: `clk_session_UUID`) |
+
+## Response
+
+### 200 — Session found
+
+```json
+{
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "resource": "session",
+  "data": {
+    "session_id": "clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "user_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "provider": "google",
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "ip_address": "203.0.113.42",
+    "geo_data": {},
+    "logged_in_at": "2026-03-20T10:30:00Z",
+    "last_signin_at": "2026-03-20T10:30:00Z",
+    "revoked_at": null,
+    "active": true
+  }
+}
+```
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+### 404 — Not found
+
+```json
+{ "error": "Session not found" }
+```
+
+---
+
+# Search Sessions
+
+URL: https://clowk.in/docs/api/search-sessions/
+
+> Search Clowk sessions with GET /api/v1/sessions/search, filtering by provider, email, IP address and sign-in dates with wildcards, negation and OR.
+
+## GET /api/v1/sessions/search
+
+Searches sessions in the instance using a structured query language. Supports the same operator syntax as [Search Users](/docs/api/search-users).
+
+## Request
+
+```bash
+curl "https://myapp.clowk.dev/api/v1/sessions/search?query=provider:google%20-email:*test*" \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Query parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `query` | `string` | Space-separated search tokens |
+
+See the full [Search Operators reference](/docs/api/search-operators) for all supported syntax.
+
+## Query syntax
+
+### Operators
+
+| Syntax | Behavior | Example |
+|--------|----------|---------|
+| `field:value` | Exact match | `provider:google` |
+| `field:value*` | Starts with | `ip_address:192.168*` |
+| `field:*value` | Ends with | `email:*@gmail.com` |
+| `field:*value*` | Contains | `email:*gmail*` |
+| `field>value` | Greater than | `logged_in_at>2026-01-01` |
+| `field<value` | Less than | `last_signin_at<2026-03-01` |
+| `field>=value` | Greater than or equal | `logged_in_at>=2026-01-01` |
+| `field<=value` | Less than or equal | `logged_in_at<=2026-03-01` |
+| `-field:value` | Negation (NOT) | `-provider:twitter` |
+
+### OR — same field repeated
+
+Repeating the same field produces an `OR` between the values:
+
+```
+provider:google provider:github
+```
+
+→ returns sessions from either provider.
+
+### Supported fields
+
+Any column on the `sessions` table can be used as a filter.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `email` | string | Supports wildcards |
+| `name` | string | Supports wildcards |
+| `provider` | string | `google`, `github`, `twitter`, `password` |
+| `ip_address` | string | Supports wildcards, e.g. `ip_address:10.0.*` |
+| `logged_in_at` | datetime | Initial sign-in timestamp |
+| `last_signin_at` | datetime | Most recent sign-in timestamp |
+| `revoked_at` | datetime | Filter revoked sessions by date |
+| `created_at` | datetime | Record creation timestamp |
+
+> `provider` is a string column — partial matches work with wildcards: `provider:git*` matches `github`.
+
+## Examples
+
+**All Google sessions:**
+```
+?query=provider:google
+```
+
+**Google or GitHub sessions:**
+```
+?query=provider:google provider:github
+```
+
+**Active Gmail sessions signed in after March 2026:**
+```
+?query=email:*@gmail.com last_signin_at>2026-03-01
+```
+
+**Exclude revoked Twitter sessions:**
+```
+?query=-provider:twitter
+```
+
+**Sessions from a specific IP subnet:**
+```
+?query=ip_address:192.168.*
+```
+
+**Sessions from a user by partial email:**
+```
+?query=email:alice*
+```
+
+## Response
+
+### 200 — Success
+
+Returns a filtered array. Same shape as [List Sessions](/docs/api/list-sessions).
+
+```json
+[
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "resource": "session",
+    "data": {
+      "session_id": "clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "user_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "provider": "google",
+      "name": "Jane Doe",
+      "email": "jane@example.com",
+      "ip_address": "203.0.113.42",
+      "geo_data": {},
+      "logged_in_at": "2026-03-20T10:30:00Z",
+      "last_signin_at": "2026-03-20T10:30:00Z",
+      "revoked_at": null,
+      "active": true
+    }
+  }
+]
+```
+
+Returns an empty array `[]` when no sessions match the query.
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+## SDK usage
+
+```ruby
+# Ruby — exact provider match
+client.sessions.search(provider: "google")
+
+# Ruby — raw query string
+client.sessions.search("provider:google provider:github last_signin_at>2026-03-01")
+
+# Ruby — exclude twitter
+client.sessions.search("-provider:twitter email:*@gmail.com")
+```
+
+```typescript
+// JavaScript — exact provider match
+await client.sessions.search({ provider: 'google' })
+
+// JavaScript — raw query string
+await client.sessions.search('provider:google provider:github last_signin_at>2026-03-01')
+
+// JavaScript — exclude twitter
+await client.sessions.search('-provider:twitter email:*@gmail.com')
+```
+
+---
+
+# Revoke Session
+
+URL: https://clowk.in/docs/api/revoke-session/
+
+> Revoke an active Clowk session with DELETE /api/v1/sessions/:id, use it from the SDKs, and cap concurrent sessions per user with max_concurrent_sessions.
+
+## DELETE /api/v1/sessions/:id
+
+Revokes an active session by its `session_id`. Once revoked, the session cannot be reactivated. The user's JWT remains valid until it expires — this endpoint marks the session as revoked in Clowk's records.
+
+## Request
+
+```bash
+curl -X DELETE \
+  https://myapp.clowk.dev/api/v1/sessions/clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890 \
+  -H "X-Clowk-Secret-Key: sk_live_..."
+```
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Clowk-Secret-Key` | Yes | Your instance secret key |
+
+### Path parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `string` | The `session_id` value (format: `clk_session_UUID`) |
+
+## Response
+
+### 200 — Revoked
+
+```json
+{
+  "revoked": true,
+  "session_id": "clk_session_a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+}
+```
+
+### 401 — Unauthorized
+
+```json
+{ "error": "Unauthorized" }
+```
+
+### 404 — Not found
+
+```json
+{ "error": "Session not found" }
+```
+
+### 422 — Already revoked
+
+```json
+{ "error": "Session already revoked" }
+```
+
+## SDK usage
+
+```ruby
+# Ruby
+client.sessions.revoke("clk_session_a1b2c3d4-...")
+# or equivalently:
+client.sessions.destroy("clk_session_a1b2c3d4-...")
+```
+
+```typescript
+// JavaScript
+await client.sessions.revoke('clk_session_a1b2c3d4-...')
+// or equivalently:
+await client.sessions.destroy('clk_session_a1b2c3d4-...')
+```
+
+## Instance-level session limits
+
+You can configure `max_concurrent_sessions` on an instance to automatically revoke older sessions when a new one is created:
+
+- `null` — unlimited concurrent sessions (default)
+- `1` — single active session per user; the oldest is revoked when a new sign-in occurs
+- `n` — up to `n` concurrent sessions per user
+
+---
+
+# Search Operators
+
+URL: https://clowk.in/docs/api/search-operators/
+
+> Reference for the Clowk search query language used by the users and sessions search API: exact match, wildcards, negation, OR and date comparisons.
+
+## Overview
+
+All Clowk search endpoints (`/users/search`, `/sessions/search`) accept a `query` parameter using a structured query language inspired by Zendesk Search.
+
+Filters are **space-separated tokens**. Each token is a `field`, an `operator`, and a `value`:
+
+```
+field:value
+field:value* field:*value field:*value*
+field>value field<value field>=value field<=value
+-field:value
+```
+
+Multiple tokens are combined with **AND** by default. Repeating the same field produces an **OR**.
+
+## Operator reference
+
+| Operator | Type | Behavior | Example |
+|----------|------|----------|---------|
+| `field:value` | Exact | Returns records where `field` equals `value` exactly | `provider:google` |
+| `field:value*` | Starts with | Returns records where `field` starts with `value` | `email:alice*` |
+| `field:*value` | Ends with | Returns records where `field` ends with `value` | `email:*@gmail.com` |
+| `field:*value*` | Contains | Returns records where `field` contains `value` | `name:*Silva*` |
+| `field>value` | Greater than | Returns records where `field` is after/above `value` | `created_at>2026-01-01` |
+| `field<value` | Less than | Returns records where `field` is before/below `value` | `created_at<2026-01-01` |
+| `field>=value` | Greater than or equal | Inclusive lower bound | `created_at>=2026-01-01` |
+| `field<=value` | Less than or equal | Inclusive upper bound | `created_at<=2026-03-31` |
+| `-field:value` | Negation | Excludes records matching the token | `-provider:twitter` |
+
+Wildcards (`*`) are only meaningful on string fields. On datetime and numeric fields, use `>`, `<`, `>=`, `<=` instead.
+
+## OR — same field, multiple tokens
+
+Repeating the **same field** in a query combines the values with `OR`:
+
+```
+provider:google provider:github
+```
+
+→ sessions from Google **or** GitHub.
+
+```
+email:alice@example.com email:bob@example.com
+```
+
+→ users matching either email exactly.
+
+Different fields are always combined with `AND`:
+
+```
+email:*@gmail.com created_at>2026-01-01
+```
+
+→ Gmail users **and** created after January 2026.
+
+## Negation
+
+Prefix any token with `-` to exclude matches:
+
+```
+-provider:twitter
+```
+
+→ all sessions except Twitter.
+
+```
+-email:*test* -email:*staging*
+```
+
+→ users whose email doesn't contain `test` or `staging`.
+
+Negation applies per token and is always AND'd with the rest of the query.
+
+## Wildcard patterns
+
+The position of `*` controls the match pattern:
+
+| Token | Pattern | SQL |
+|-------|---------|-----|
+| `email:alice*` | Starts with `alice` | `email ILIKE 'alice%'` |
+| `email:*@gmail.com` | Ends with `@gmail.com` | `email ILIKE '%@gmail.com'` |
+| `email:*gmail*` | Contains `gmail` | `email ILIKE '%gmail%'` |
+| `email:alice@example.com` | Exact (no wildcard) | `email = 'alice@example.com'` |
+
+> Spaces are token separators — values with spaces require wildcards. Use `name:*Doe*` instead of `name:Jane Doe`.
+
+## Date and time values
+
+Use ISO 8601 date strings for datetime comparisons:
+
+```
+created_at>2026-01-01
+last_signin_at>=2026-03-01
+logged_in_at<2026-01-01T12:00:00Z
+```
+
+## Combined examples
+
+**Gmail or Yahoo users created in Q1 2026:**
+```
+email:*@gmail.com email:*@yahoo.com created_at>=2026-01-01 created_at<=2026-03-31
+```
+
+**Active Google or GitHub sessions signed in after March 1:**
+```
+provider:google provider:github last_signin_at>2026-03-01
+```
+
+**All sessions except Twitter from a specific IP range:**
+```
+-provider:twitter ip_address:10.0.*
+```
+
+**Users with "silva" in their name, excluding test accounts:**
+```
+name:*silva* -email:*test*
+```
+
+## Ignored tokens
+
+- Tokens without a valid operator are silently ignored.
+- Fields that don't exist on the resource are silently ignored.
+- Sensitive fields (`password_digest`, `secret_key`, `kv`) are always excluded regardless of the query.
+
+---
+
+# OpenID Connect
+
+URL: https://clowk.in/docs/api/openid-connect/
+
+> Clowk OpenID Connect discovery endpoint at /.well-known/openid-configuration, with the OAuth authorization code flow, provider scopes and HS256 tokens.
+
+## GET /.well-known/openid-configuration
+
+Clowk exposes a basic OpenID Connect discovery endpoint. This allows OIDC-compatible tools to discover Clowk's authentication endpoints automatically.
+
+## Request
+
+```bash
+curl https://myapp.clowk.dev/.well-known/openid-configuration
+```
+
+No authentication is required.
+
+## Response
+
+```json
+{
+  "issuer": "https://myapp.clowk.dev",
+  "authorization_endpoint": "https://myapp.clowk.dev/oauth/authorize",
+  "token_endpoint": "https://myapp.clowk.dev/api/v1/tokens/verify",
+  "userinfo_endpoint": "https://myapp.clowk.dev/api/v1/users",
+  "response_types_supported": ["code"],
+  "subject_types_supported": ["public"],
+  "id_token_signing_alg_values_supported": ["HS256"]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `issuer` | The Clowk base URL |
+| `authorization_endpoint` | Where to start the OAuth flow |
+| `token_endpoint` | Where to verify tokens |
+| `userinfo_endpoint` | Where to fetch user data |
+| `response_types_supported` | Only authorization code flow is supported |
+| `id_token_signing_alg_values_supported` | Tokens are signed with HS256 |
+
+## OAuth flow
+
+Clowk uses the authorization code flow:
+
+1. Redirect the user to `/oauth/authorize` with a `provider` and `redirect_uri`
+2. Clowk handles the OAuth dance with the provider (Google, GitHub, Twitter)
+3. On success, Clowk redirects back to your `redirect_uri` with a `token` query parameter
+4. Verify the token with `POST /api/v1/tokens/verify` or decode it locally using your secret key
+
+```http
+GET /oauth/authorize?provider=google&redirect_uri=https://app.example.com/auth/callback
+```
+
+### Supported providers
+
+| Provider | Scopes |
+|----------|--------|
+| Google | `openid`, `email`, `profile` |
+| GitHub | `user:email`, `read:user` |
+| Twitter | `tweet.read`, `users.read`, `offline.access` |
+
+### State parameter
+
+Each OAuth request generates a unique `state` value to prevent CSRF attacks. The state token expires after 10 minutes. Twitter flows also use PKCE (code challenge and verifier).
+
+---
+
+# FAQ
+
+URL: https://clowk.in/docs/reference/faq/
+
+> Answers to common questions about Clowk: pricing, open source and hosting, Clowk vs Clerk, supported frameworks, password storage and what if it goes down.
+
+## Is Clowk free?
+
+Yes. Clowk is free forever for most use cases. A PRO plan is available for teams that need advanced features.
+
+## Is Clowk open source?
+
+No. Clowk is a managed service. You don't need to host or maintain anything.
+
+## Is Clowk self-hosted?
+
+No. Clowk is a hosted service. Authentication flows run on `auth.clowk.in`.
+
+## What's the difference between Clowk and Clerk?
+
+Clowk is a broker — it handles OAuth and returns a JWT. Clerk is a provider — it embeds UI into your app. See [Clowk vs Clerk](/docs/concepts/clowk-vs-clerk) for a full comparison.
+
+## Which frameworks are supported?
+
+Clowk has official SDKs for:
+
+- Ruby on Rails
+- React
+- Next.js
+- Express
+- Hono
+
+The core package (`@clowk/core`) works on any runtime that supports `fetch`.
+
+## How are passwords stored?
+
+Passwords are hashed with bcrypt before storage. Clowk never stores plaintext passwords.
+
+## What happens if Clowk is down?
+
+Existing JWTs remain valid — your app can verify them locally without contacting Clowk. New sign-ins would be unavailable until the service recovers.
+
+## How do I get support?
+
+Email [support@clowk.in](mailto:support@clowk.in).
+
+---
+
+# Security
+
+URL: https://clowk.in/docs/reference/security/
+
+> How Clowk keeps authentication secure: HS256 JWT signing, token expiry, HTTPS only, bcrypt passwords, OAuth state, rate limits and data isolation.
+
+## JWT signing
+
+All tokens are signed with HS256 using a secret key unique to your project. The key is generated when you create a project and can be rotated from the dashboard.
+
+## Token expiration
+
+JWTs expire after 24 hours by default. You can configure the expiration time in your project settings.
+
+## HTTPS only
+
+All communication between your app, Clowk, and OAuth providers happens over HTTPS. Tokens are never transmitted over unencrypted connections.
+
+## No plaintext passwords
+
+Passwords are hashed with bcrypt (cost factor 12) before storage. Clowk never stores or logs plaintext passwords.
+
+## OAuth state parameter
+
+Clowk uses the OAuth `state` parameter to prevent CSRF attacks during the authentication flow. Each request generates a unique state value that is validated on callback.
+
+## Rate limiting
+
+Authentication endpoints are rate-limited to prevent brute-force attacks:
+
+- Sign-in: 10 attempts per minute per IP
+- Sign-up: 5 attempts per minute per IP
+- Password reset: 3 attempts per minute per email
+
+## Data isolation
+
+Each project has its own database partition. User data from one project is never accessible from another.
+
+## Reporting vulnerabilities
+
+If you discover a security vulnerability, please email [security@clowk.in](mailto:security@clowk.in). Do not open a public issue.
+
+---
+
+# Contributing
+
+URL: https://clowk.in/docs/reference/contributing/
+
+> How to contribute to Clowk: open pull requests to the SDKs and docs, build a community SDK for a new framework, and report bugs or request features.
+
+## SDK contributions
+
+Clowk SDKs are open to contributions. If you find a bug or want to add a feature:
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+## Community SDKs
+
+Want to build a Clowk SDK for a framework we don't support yet? We'd love to help. Reach out at [support@clowk.in](mailto:support@clowk.in) and we'll provide guidance on the API contract and testing.
+
+## Documentation
+
+Found a typo or want to improve the docs? The documentation source lives alongside the landing page. Pull requests are welcome.
+
+## Bug reports
+
+Report bugs at [support@clowk.in](mailto:support@clowk.in) with:
+
+- Steps to reproduce
+- Expected behavior
+- Actual behavior
+- SDK version and runtime
+
+## Feature requests
+
+Email [support@clowk.in](mailto:support@clowk.in) with your use case. We prioritize features based on demand and alignment with Clowk's broker model.
+
+---
+
+# Errors
+
+URL: https://clowk.in/docs/reference/errors/
+
+> Clowk SDK errors explained, such as ConfigurationError, InvalidStateError and InvalidTokenError, plus HTTP status codes and how to fix and handle each one.
+
+## Error hierarchy
+
+All Clowk errors extend from `ClowkError`:
+
+```
+ClowkError
+├── ConfigurationError
+├── InvalidStateError
+└── InvalidTokenError
+```
+
+## ConfigurationError
+
+Thrown when the SDK is not configured correctly.
+
+```
+ConfigurationError: Missing publishableKey
+```
+
+**Fix:** Call `configure()` with your keys before using any Clowk function, or set the environment variables.
+
+## InvalidStateError
+
+Thrown when the OAuth state parameter doesn't match.
+
+```
+InvalidStateError: State mismatch
+```
+
+**Fix:** This usually means the user's session expired during the OAuth flow. Ask them to try signing in again.
+
+## InvalidTokenError
+
+Thrown when JWT verification fails.
+
+```
+InvalidTokenError: Token expired
+InvalidTokenError: Invalid signature
+InvalidTokenError: Invalid issuer
+```
+
+**Fix:**
+
+- **Token expired** — the JWT has passed its expiration time. The user needs to sign in again.
+- **Invalid signature** — the token was signed with a different secret key. Check that your `secretKey` matches the one in your Clowk dashboard.
+- **Invalid issuer** — the token was issued by a different Clowk project.
+
+## HTTP error codes
+
+| Code | Meaning |
+|------|---------|
+| `401` | Unauthorized — missing or invalid token |
+| `403` | Forbidden — valid token but insufficient permissions |
+| `429` | Too Many Requests — rate limit exceeded |
+| `500` | Internal Server Error — unexpected error on Clowk's side |
+
+## Handling errors
+
+```typescript
+import { ClowkError, InvalidTokenError } from '@clowk/core'
+
+try {
+  const user = await verifyToken(token)
+} catch (err) {
+  if (err instanceof InvalidTokenError) {
+    // Token expired or invalid — redirect to sign-in
+  } else if (err instanceof ClowkError) {
+    // Other Clowk error
+  }
+}
+```

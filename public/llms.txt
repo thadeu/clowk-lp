@@ -23,4 +23,5 @@ Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion.
 - [anway docs](https://anway.clowk.in)
 - [cronota docs](https://cronota.clowk.in/docs)
 - [cronota docs in Markdown, for agents](https://cronota.clowk.in/llms-full.txt)
+- [auth docs in Markdown, for agents](https://clowk.in/docs/llms.txt)
 - [auth in depth for agents](https://clowk.in/llm.txt)

@@ -26,6 +26,7 @@ const lines = [
       `- [${p.name} docs](${p.docsUrl.startsWith('/') ? SITE_URL + p.docsUrl + '/' : p.docsUrl})`,
       ...(p.llmsUrl ? [`- [${p.name} docs in Markdown, for agents](${p.llmsUrl})`] : []),
     ]),
+  `- [auth docs in Markdown, for agents](${SITE_URL}/docs/llms.txt)`,
   `- [auth in depth for agents](${SITE_URL}/llm.txt)`,
   '',
 ];
