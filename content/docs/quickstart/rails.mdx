@@ -18,14 +18,14 @@ bundle install
 ```ruby title="config/initializers/clowk.rb"
 Clowk.configure do |config|
   config.publishable_key = ENV['CLOWK_PUBLISHABLE_KEY']
-  config.secret_key      = ENV['CLOWK_SECRET_KEY']
 end
 ```
 
 ```bash title=".env"
 CLOWK_PUBLISHABLE_KEY=pk_live_...
-CLOWK_SECRET_KEY=sk_live_...
 ```
+
+The publishable key is all a Rails app needs. The gem verifies the RS256 token with the public keys of your instance, so no secret key goes in the app.
 
 ## Mount the engine
 

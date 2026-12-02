@@ -19,12 +19,11 @@ Requer Ruby >= 3.1 e Rails >= 7.0.
 
 ## Configuração
 
-Crie um initializer com suas chaves:
+Crie um initializer com a sua publishable key:
 
 ```ruby title="config/initializers/clowk.rb"
 Clowk.configure do |config|
   config.publishable_key = ENV['CLOWK_PUBLISHABLE_KEY']
-  config.secret_key      = ENV['CLOWK_SECRET_KEY']
 end
 ```
 
@@ -33,7 +32,7 @@ end
 | Opção | Padrão | Descrição |
 |--------|---------|-------------|
 | `publishable_key` | `nil` | A publishable key da sua instância |
-| `secret_key` | `nil` | A secret key da sua instância (para verificar o JWT) |
+| `secret_key` | `nil` | Opcional. Só para tokens HS256 legados e chamadas à API do servidor: RS256 não precisa de secret |
 | `mount_path` | `'/clowk'` | Caminho onde a engine é montada |
 | `callback_path` | `'/clowk/oauth/callback'` | Caminho do callback OAuth |
 | `cookie_key` | `'clowk_token'` | Nome do cookie do JWT |
