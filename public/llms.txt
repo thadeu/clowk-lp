@@ -13,7 +13,7 @@ Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion.
 - [voodu](https://clowk.in/voodu/): Self-hosted PaaS. One HCL file. One voodu apply. Heroku-shaped deploys on your own boxes. The CLI streams the build over SSH: no commit, no push, no bare repo.
 - [anway](https://clowk.in/anway/): Background jobs for any language. One binary, no Redis. A Rails app pushes email.send, and a Go worker runs it. Storage is on disk, inside the binary.
 - [cronota](https://clowk.in/cronota/): NFS-e on a schedule, through the Emissor Nacional. For companies in Brazil: one-off notes, templates and recurring schedules, with approval before each note if you want it.
-- [1billion](https://clowk.in/1billion/): Transactional email with our own mail server. (in development) Send email from your app with one HTTP call. 1billion queues it, signs it with DKIM and delivers it over SMTP from its own server.
+- [1billion](https://clowk.in/1billion/): Transactional email with our own mail server. Send email from your app with one HTTP call. 1billion queues it, signs it with DKIM and delivers it over SMTP from its own server.
 
 ## Docs
 
@@ -23,5 +23,6 @@ Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion.
 - [anway docs](https://anway.clowk.in)
 - [cronota docs](https://cronota.clowk.in/docs)
 - [cronota docs in Markdown, for agents](https://cronota.clowk.in/llms-full.txt)
+- [1billion docs](https://1billion.clowk.in)
 - [auth docs in Markdown, for agents](https://clowk.in/docs/llms.txt)
 - [auth in depth for agents](https://clowk.in/llm.txt)

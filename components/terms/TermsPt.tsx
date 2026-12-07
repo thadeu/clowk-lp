@@ -19,7 +19,7 @@ export default function TermsPt() {
             O Clowk auth é um broker de autenticação. Ele cuida dos fluxos de autenticação OAuth entre a sua aplicação e os provedores de identidade (Google, GitHub, X e Apple), e também de e-mail e senha, magic links e TOTP. O Clowk não é um provedor de UI de autenticação: ele faz a autenticação por um fluxo de redirect e devolve um JWT assinado para a sua aplicação.
           </p>
           <p>
-            Estes Termos cobrem o Clowk auth em app.clowk.in. Os outros produtos da Clowk têm os próprios termos: ndb e anway estão sob a GNU Affero General Public License, voodu está sob a Elastic License 2.0, cronota tem os próprios termos de serviço, e o 1billion ainda não é público.
+            Estes Termos cobrem o Clowk auth em app.clowk.in. Os outros produtos da Clowk têm os próprios termos: ndb e anway estão sob a GNU Affero General Public License, voodu está sob a Elastic License 2.0, cronota tem os próprios termos de serviço, e o 1billion tem os próprios termos de serviço.
           </p>
 
           <h2>3. Contas</h2>
