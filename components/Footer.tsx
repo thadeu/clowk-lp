@@ -23,7 +23,7 @@ export default function Footer({ locale = 'en' }: { locale?: Locale }) {
         </div>
 
         <FooterColumn title={text.products} links={products.map(product => ({ label: product.name, href: localePath(locale, `/${product.slug}`) }))} />
-        <FooterColumn title={text.docs} links={products.map(product => ({ label: product.docsLabel, href: localePath(locale, product.docsUrl) }))} />
+        <FooterColumn title={text.docs} links={products.filter(product => !product.noDocs).map(product => ({ label: product.docsLabel, href: localePath(locale, product.docsUrl) }))} />
         <FooterColumn title={text.company} links={company} />
       </div>
 

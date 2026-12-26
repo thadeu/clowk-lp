@@ -9,11 +9,11 @@ const dmSans = DM_Sans({
 });
 
 const SITE_URL = 'https://clowk.in';
-const OG_IMAGE = `${SITE_URL}/og-image.png?v=3`;
+const OG_IMAGE = `${SITE_URL}/og-image.png?v=4`;
 
 const TITLE = 'Clowk — Small tools that each do one job well';
 const DESCRIPTION =
-  'Clowk makes small tools: auth for sign-in, ndb for search on NDJSON, voodu for deploys, anway for background jobs, cronota for NFS-e and 1billion for email.';
+  'Clowk makes small tools: auth for sign-in, ndb for search on NDJSON, voodu for deploys, anway for background jobs, cronota for NFS-e, 1billion for email and bitspeak to learn English.';
 
 export const metadata: Metadata = {
   title: { default: TITLE, template: '%s · Clowk' },

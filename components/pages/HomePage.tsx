@@ -10,7 +10,7 @@ import { alternates, localePath, t, type Locale } from '@/lib/i18n';
 import { SITE_URL } from '@/lib/products';
 import { localizedProducts } from '@/lib/localized';
 
-const OG_IMAGE = { url: '/og-image.png?v=3', width: 1200, height: 630, alt: 'Clowk' };
+const OG_IMAGE = { url: '/og-image.png?v=4', width: 1200, height: 630, alt: 'Clowk' };
 
 export function homeMetadata(locale: Locale): Metadata {
   const { title, description } = t(locale).site;

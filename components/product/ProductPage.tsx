@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import FinalCta from '@/components/FinalCta';
@@ -65,6 +66,12 @@ export default function ProductPage({ product, locale = 'en', children }: Props)
                 </Link>
               )}
 
+              {product.appStoreUrl && (
+                <Link href={product.appStoreUrl} className="inline-flex items-center min-h-12 px-2 font-bold text-[#C9C3D4] hover:text-white transition-colors">
+                  {text.appStore} ↗
+                </Link>
+              )}
+
               {product.githubUrl && (
                 <Link href={product.githubUrl} className="inline-flex items-center min-h-12 px-2 font-bold text-[#C9C3D4] hover:text-white transition-colors">
                   {text.github} ↗
@@ -80,6 +87,12 @@ export default function ProductPage({ product, locale = 'en', children }: Props)
                 <Code code={product.example.code} lang={product.example.lang} />
               </div>
             </figure>
+          )}
+
+          {product.image && (
+            <div className="flex-[1_1_380px] min-w-0 rounded-[18px] border border-white/[0.09] overflow-hidden">
+              <Image src={product.image.src} alt={product.image.alt} width={1200} height={800} priority className="block w-full h-auto" />
+            </div>
           )}
         </section>
 
@@ -172,7 +185,7 @@ export default function ProductPage({ product, locale = 'en', children }: Props)
 function docsCta(product: Product, locale: Locale) {
   const text = t(locale).product;
 
-  if (product.status) return `${product.docsLabel} ↗`;
+  if (product.status || product.noDocs) return `${product.docsLabel} ↗`;
 
   return `${text.readDocs} ${product.docsUrl.startsWith('/') ? '→' : '↗'}`;
 }

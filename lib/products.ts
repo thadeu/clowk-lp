@@ -19,11 +19,15 @@ export type Product = {
   primaryCta?: { label: string; href: string };
   docsUrl: string;
   docsLabel: string;
+  /** The product has a site and no docs: `docsUrl` is the site. */
+  noDocs?: boolean;
   llmsUrl?: string;
   githubUrl?: string;
   category: string;
   platform?: string;
   example?: { caption: string; code: string; lang: string };
+  image?: { src: string; alt: string };
+  appStoreUrl?: string;
   features: Feature[];
   faq: Question[];
   usedBy?: string;
@@ -412,6 +416,49 @@ return worker.Run(ctx)`,
       { q: 'Does it use another email provider?', a: 'No. 1billion has its own mail server, with its own SMTP and DKIM.' },
     ],
     usedBy: 'email',
+  },
+  {
+    slug: 'bitspeak',
+    hosting: 'hosted',
+    name: 'bitspeak',
+    mark: '/products/bitspeak.svg',
+    markFill: true,
+    seoTitle: 'bitspeak — learn to speak English in a pixel game',
+    seoDescription:
+      'bitspeak is a pixel game where you learn English by speaking it. Walk the map, talk out loud with its people and get your corrections. Browser, iPhone, iPad and Mac.',
+    tagline: 'Learn English by speaking it, in a pixel game.',
+    summary:
+      'Walk a pixel map and talk out loud with the people who live there. They answer with their voice, and after each talk you get the corrections of your English. It starts from zero, with explanations in Brazilian Portuguese.',
+    bullets: [
+      'Voice talks with the characters of the map',
+      'Short lessons: choose, listen, speak and write',
+      'In the browser and on the iPhone, iPad and Mac',
+    ],
+    primaryCta: { label: 'Play in your browser', href: 'https://play.bitspeak.clowk.in' },
+    appStoreUrl: 'https://apps.apple.com/app/bitspeak-language-game/id6848282195',
+    docsUrl: 'https://bitspeak.clowk.in',
+    docsLabel: 'bitspeak.clowk.in',
+    noDocs: true,
+    category: 'EducationalApplication',
+    platform: 'Web, iOS, macOS',
+    image: {
+      src: '/products/bitspeak-en.webp',
+      alt: 'The map of Neverland in bitspeak, with a treehouse, a pirate ship, a hot-air balloon and three characters',
+    },
+    features: [
+      { title: 'Talks out loud', text: 'Each character has a subject and a voice. You speak, they answer, and they explain a word when you do not know it.' },
+      { title: 'Corrections after each talk', text: 'At the end you see what to correct, the new words and sentences to use next time.' },
+      { title: 'From zero', text: 'Neverland is the land of the beginner, for the levels A1 and A2, in five short stages. The explanations are in Brazilian Portuguese.' },
+      { title: 'Six lands', text: 'Start in Neverland, cross to Farm Island, and travel to Harbor Town, London, the United States and South Korea.' },
+      { title: 'Dress up in English', text: 'Clothes, hats, hair and glasses for your character, all free. The game says the name of each one in English.' },
+      { title: 'Bring your friends', text: 'Invite up to 50 people to your map and see each other walk, live. Only people with your invite come in.' },
+    ],
+    faq: [
+      { q: 'Do I need to know some English?', a: 'No. Neverland starts from zero, with explanations in Brazilian Portuguese. If you already know the basics, you can start in Farm Island.' },
+      { q: 'Where can I play?', a: 'In a browser on Windows, Mac or Chromebook, with nothing to install, on the iPhone and iPad from the App Store, and in the Mac app. One account keeps your progress on every device.' },
+      { q: 'Who answers in the talks?', a: 'An artificial intelligence plays the characters. Each one stays on its subject, so the talk is always practice.' },
+      { q: 'What do I need to start?', a: 'A microphone and a few minutes. You also need to be 13 years old or more.' },
+    ],
   },
 ];
 

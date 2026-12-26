@@ -10,7 +10,7 @@ export const ptBr: Dictionary = {
   site: {
     title: 'Clowk — Ferramentas pequenas que fazem uma coisa bem feita',
     description:
-      'A Clowk faz ferramentas pequenas: auth para login, ndb para busca em NDJSON, voodu para deploys, anway para jobs, cronota para NFS-e e 1billion para email.',
+      'A Clowk faz ferramentas pequenas: auth para login, ndb para busca em NDJSON, voodu para deploys, anway para jobs, cronota para NFS-e, 1billion para email e bitspeak para aprender inglês.',
   },
 
   nav: {
@@ -35,16 +35,16 @@ export const ptBr: Dictionary = {
   },
 
   home: {
-    pill: 'Seis produtos · uma família',
+    pill: 'Sete produtos · uma família',
     title: 'Ferramentas pequenas que fazem uma coisa bem feita.',
-    lead: 'Login para qualquer stack, busca em NDJSON puro, deploys a partir de um arquivo HCL, jobs em background sem Redis, NFS-e agendada e, em breve, email. Cada uma faz uma coisa só, e todas funcionam bem juntas.',
+    lead: 'Login para qualquer stack, busca em NDJSON puro, deploys a partir de um arquivo HCL, jobs em background sem Redis, NFS-e agendada, email transacional e um jogo para aprender inglês. Cada uma faz uma coisa só, e todas funcionam bem juntas.',
     seeProducts: 'Ver os produtos',
     startAuth: 'Começar grátis com o auth',
     hosting: { self: 'Self-hosted', hosted: 'Hospedado pela Clowk' },
     endTitle: 'Comece por um. Adicione o próximo quando precisar.',
     endLead: 'O auth é grátis para começar, sem cartão. As ferramentas self-hosted instalam com um comando.',
     productsTitle: 'Os produtos',
-    productsLead: 'Cada produto tem a sua página aqui e a sua própria documentação.',
+    productsLead: 'Cada produto tem a sua página aqui e o seu próprio site ou documentação.',
     notPublic: 'Roda primeiro dentro dos apps da Clowk. Abre ao público depois.',
     about: (name: string) => `Sobre o ${name} →`,
     familyLead: 'Usamos as nossas próprias ferramentas: o cronota é um app de verdade que roda em quatro delas.',
@@ -52,7 +52,7 @@ export const ptBr: Dictionary = {
     usedBy: { 'sign-in': 'login', deploys: 'deploys', jobs: 'jobs', email: 'email' },
     waysTitle: 'Um jeito de trabalhar',
     ways: [
-      { title: 'Seus servidores ou os nossos', text: 'ndb, voodu e anway instalam com um comando em uma máquina que você controla. auth, cronota e 1billion ficam hospedados na Clowk.' },
+      { title: 'Seus servidores ou os nossos', text: 'ndb, voodu e anway instalam com um comando em uma máquina que você controla. auth, cronota, 1billion e bitspeak ficam hospedados na Clowk.' },
       { title: 'Pequeno de propósito', text: 'Um binário ou um app, configurado em um arquivo. Nenhum cluster para cuidar.' },
       { title: 'Docs para pessoas e agentes', text: 'Páginas curtas em palavras simples, escritas para devs e para agentes de IA.' },
     ],
@@ -67,6 +67,7 @@ export const ptBr: Dictionary = {
     more: 'Mais da Clowk',
     questions: 'Perguntas',
     readDocs: 'Ler a documentação',
+    appStore: 'iPhone e iPad',
     endTitle: (name: string) => `Pronto para testar o ${name}?`,
   },
 

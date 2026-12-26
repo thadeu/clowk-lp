@@ -3,7 +3,7 @@
 > llm.txt for AI agents, LLMs, and developer tools.
 > Learn more about llm.txt at https://llmstxt.org
 >
-> auth is one of the Clowk products. The whole family (auth, ndb, voodu, anway, cronota, 1billion) is listed at https://clowk.in/llms.txt
+> auth is one of the Clowk products. The whole family (auth, ndb, voodu, anway, cronota, 1billion, bitspeak) is listed at https://clowk.in/llms.txt
 
 ## What is Clowk?
 

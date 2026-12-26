@@ -1,10 +1,10 @@
 # Clowk
 
-> Clowk makes small tools: sign-in, search on NDJSON, deploys, background jobs, NFS-e and email. Each product does one job, and they work well together.
+> Clowk makes small tools: sign-in, search on NDJSON, deploys, background jobs, NFS-e, email and a game to learn English. Each product does one job, and they work well together.
 
-ndb, voodu and anway run on your own servers. auth, cronota and 1billion are hosted by Clowk.
+ndb, voodu and anway run on your own servers. auth, cronota, 1billion and bitspeak are hosted by Clowk.
 
-Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion.
+Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion, bitspeak.
 
 ## Products
 
@@ -14,6 +14,8 @@ Product names are lowercase: auth, ndb, voodu, anway, cronota, 1billion.
 - [anway](https://clowk.in/anway/): Background jobs for any language. One binary, no Redis. A Rails app pushes email.send, and a Go worker runs it. Storage is on disk, inside the binary.
 - [cronota](https://clowk.in/cronota/): NFS-e on a schedule, through the Emissor Nacional. For companies in Brazil: one-off notes, templates and recurring schedules, with approval before each note if you want it.
 - [1billion](https://clowk.in/1billion/): Transactional email with our own mail server. Send email from your app with one HTTP call. 1billion queues it, signs it with DKIM and delivers it over SMTP from its own server.
+- [bitspeak](https://clowk.in/bitspeak/): Learn English by speaking it, in a pixel game. Walk a pixel map and talk out loud with the people who live there. They answer with their voice, and after each talk you get the corrections of your English. It starts from zero, with explanations in Brazilian Portuguese.
+- [bitspeak site](https://bitspeak.clowk.in)
 
 ## Docs
 

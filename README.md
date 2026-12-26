@@ -1,6 +1,6 @@
 # Clowk Landing Page
 
-Site of [Clowk](https://clowk.in): the home page, one page per product (Auth, ndb, Voodu, Anway, Cronota) and the Clowk Auth docs. The brand files live in [`brand/`](brand/README.md).
+Site of [Clowk](https://clowk.in): the home page, one page per product (auth, ndb, voodu, anway, cronota, 1billion, bitspeak) and the Clowk Auth docs. The brand files live in [`brand/`](brand/README.md).
 
 ## Stack
 

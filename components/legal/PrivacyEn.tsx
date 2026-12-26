@@ -139,7 +139,8 @@ export default function PrivacyEn() {
 
       <h2>10. Other products</h2>
       <p>
-        This page covers Clowk auth. Voodu has its own <a href="https://voodu.clowk.in/privacy/">privacy policy</a>.
+        This page covers Clowk auth. <a href="https://voodu.clowk.in/privacy/">voodu</a> and{' '}
+        <a href="https://bitspeak.clowk.in/privacy/">bitspeak</a> have their own privacy policies.
       </p>
 
       <h2>11. Changes</h2>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 16 16" shape-rendering="crispEdges">
+
+<!-- sky, in bands -->
+<rect width="16" height="16" fill="#1f7fe0"/>
+<rect y="3" width="16" height="13" fill="#2b96ea"/>
+<rect y="6" width="16" height="10" fill="#3bb0f0"/>
+<rect y="9" width="16" height="7" fill="#58c8f2"/>
+
+<!-- clouds -->
+<rect x="1" y="2" width="3" height="1" fill="#fff" fill-opacity=".85"/>
+<rect x="2" y="1" width="1" height="1" fill="#fff" fill-opacity=".85"/>
+<rect x="12" y="3" width="3" height="1" fill="#fff" fill-opacity=".7"/>
+
+<!-- hills -->
+<rect x="0" y="12" width="16" height="4" fill="#35b56a"/>
+<rect x="0" y="11" width="5" height="1" fill="#35b56a"/>
+<rect x="10" y="11" width="6" height="1" fill="#35b56a"/>
+<rect x="12" y="10" width="4" height="1" fill="#35b56a"/>
+<rect x="0" y="14" width="16" height="2" fill="#27995a"/>
+<rect x="2" y="13" width="1" height="1" fill="#ffe08a"/>
+<rect x="13" y="13" width="1" height="1" fill="#ffe08a"/>
+
+<!-- speech bubble -->
+<rect x="3" y="3" width="10" height="7" fill="#000"/>
+<rect x="2" y="4" width="12" height="5" fill="#000"/>
+<rect x="4" y="10" width="3" height="1" fill="#000"/>
+<rect x="5" y="11" width="2" height="1" fill="#000"/>
+<rect x="3" y="4" width="10" height="5" fill="#FFB020"/>
+<rect x="4" y="3.5" width="8" height="6" fill="#FFB020"/>
+<rect x="5" y="9.5" width="1" height="1" fill="#FFB020"/>
+<rect x="4" y="4" width="3" height="1" fill="#ffe08a"/>
+<rect x="9" y="8" width="3" height="1" fill="#b97a00"/>
+<rect x="5" y="6" width="1" height="1" fill="#14162b"/>
+<rect x="7" y="6" width="2" height="1" fill="#14162b"/>
+<rect x="10" y="6" width="1" height="1" fill="#14162b"/>
+
+</svg>

@@ -8,7 +8,7 @@ export const en = {
   site: {
     title: 'Clowk — Small tools that each do one job well',
     description:
-      'Clowk makes small tools: auth for sign-in, ndb for search on NDJSON, voodu for deploys, anway for background jobs, cronota for NFS-e and 1billion for email.',
+      'Clowk makes small tools: auth for sign-in, ndb for search on NDJSON, voodu for deploys, anway for background jobs, cronota for NFS-e, 1billion for email and bitspeak to learn English.',
   },
 
   nav: {
@@ -33,16 +33,16 @@ export const en = {
   },
 
   home: {
-    pill: 'Six products · one family',
+    pill: 'Seven products · one family',
     title: 'Small tools that each do one job well.',
-    lead: 'Sign-in for every stack, search on plain NDJSON, deploys from one HCL file, background jobs without Redis, NFS-e on a schedule and, soon, email. Each one does one job, and they work well together.',
+    lead: 'Sign-in for every stack, search on plain NDJSON, deploys from one HCL file, background jobs without Redis, NFS-e on a schedule, transactional email and a game to learn English. Each one does one job, and they work well together.',
     seeProducts: 'See the products',
     startAuth: 'Start free with auth',
     hosting: { self: 'Self-hosted', hosted: 'Hosted by Clowk' } as Record<string, string>,
     endTitle: 'Start with one. Add the next when you need it.',
     endLead: 'auth is free to start, with no card. The self-hosted tools install with one command.',
     productsTitle: 'The products',
-    productsLead: 'Each product has its own page here and its own docs.',
+    productsLead: 'Each product has its own page here and its own site or docs.',
     notPublic: 'Runs inside the Clowk apps first. Opens to the public later.',
     about: (name: string) => `About ${name} →`,
     familyLead: 'We build on our own tools: cronota is a real app that runs on four of them.',
@@ -50,7 +50,7 @@ export const en = {
     usedBy: { 'sign-in': 'sign-in', deploys: 'deploys', jobs: 'jobs', email: 'email' } as Record<string, string>,
     waysTitle: 'One way of working',
     ways: [
-      { title: 'Your servers or ours', text: 'ndb, voodu and anway install with one command on a box you control. auth, cronota and 1billion are hosted by Clowk.' },
+      { title: 'Your servers or ours', text: 'ndb, voodu and anway install with one command on a box you control. auth, cronota, 1billion and bitspeak are hosted by Clowk.' },
       { title: 'Small on purpose', text: 'One binary or one app, configured in one file. No cluster to babysit.' },
       { title: 'Docs for people and agents', text: 'Short pages in plain words, written for developers and for AI agents.' },
     ],
@@ -65,6 +65,7 @@ export const en = {
     more: 'More from Clowk',
     questions: 'Questions',
     readDocs: 'Read the docs',
+    appStore: 'iPhone and iPad',
     endTitle: (name: string) => `Ready to try ${name}?`,
   },
 

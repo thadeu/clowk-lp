@@ -1,6 +1,6 @@
 import type { Product } from './products';
 
-export type ProductText = Pick<Product, 'seoTitle' | 'seoDescription' | 'tagline' | 'summary' | 'bullets' | 'features' | 'faq'> & Partial<Pick<Product, 'installNote' | 'status' | 'primaryCta' | 'example'>>;
+export type ProductText = Pick<Product, 'seoTitle' | 'seoDescription' | 'tagline' | 'summary' | 'bullets' | 'features' | 'faq'> & Partial<Pick<Product, 'installNote' | 'status' | 'primaryCta' | 'example' | 'image'>>;
 
 export const ptBr: Record<string, ProductText> = {
   auth: {
@@ -328,6 +328,39 @@ return worker.Run(ctx)`,
       { q: 'Posso usar o 1billion agora?', a: 'Sim. O 1billion está aberto ao público. Entre em 1billion.clowk.in e crie uma API key.' },
       { q: 'Como é cobrado?', a: 'Com pacotes de créditos que você compra uma vez, sem mensalidade: 50 milhões de créditos por R$ 49, 250 milhões por R$ 149 e 1 bilhão por R$ 399. Cada email enviado custa 1.000 créditos. Spam, recusa e descarte não custam.' },
       { q: 'Ele usa outro provedor de email?', a: 'Não. O 1billion tem servidor de email próprio, com SMTP e DKIM próprios.' },
+    ],
+  },
+
+  bitspeak: {
+    seoTitle: 'bitspeak — aprenda a falar inglês em um jogo de pixel',
+    seoDescription:
+      'O bitspeak é um jogo de pixel onde você aprende inglês falando. Ande pelo mapa, converse em voz alta com os personagens e receba correções. Navegador, iPhone, iPad e Mac.',
+    tagline: 'Aprenda inglês falando, em um jogo de pixel.',
+    summary:
+      'Ande por um mapa de pixel e converse em voz alta com quem mora lá. Os personagens respondem com a voz deles, e no fim de cada conversa você recebe as correções do seu inglês. Começa do zero, com explicações em português.',
+    bullets: [
+      'Conversas por voz com os personagens do mapa',
+      'Lições curtas: escolher, ouvir, falar e escrever',
+      'No navegador e no iPhone, iPad e Mac',
+    ],
+    primaryCta: { label: 'Jogar no navegador', href: 'https://play.bitspeak.clowk.in' },
+    image: {
+      src: '/products/bitspeak-pt-br.webp',
+      alt: 'O mapa de Neverland no bitspeak, com uma casa na árvore, um navio pirata, um balão e três personagens',
+    },
+    features: [
+      { title: 'Conversas em voz alta', text: 'Cada personagem tem um assunto e uma voz. Você fala, ele responde e explica uma palavra quando você não sabe.' },
+      { title: 'Correções depois de cada conversa', text: 'No fim você vê o que corrigir, as palavras novas e frases para usar da próxima vez.' },
+      { title: 'Do zero', text: 'Neverland é a terra de quem está começando, para os níveis A1 e A2, em cinco etapas curtas. As explicações são em português.' },
+      { title: 'Seis terras', text: 'Comece em Neverland, atravesse para Farm Island e viaje para Harbor Town, Londres, Estados Unidos e Coreia do Sul.' },
+      { title: 'Vista-se em inglês', text: 'Roupas, chapéus, cabelos e óculos para o seu personagem, tudo grátis. O jogo fala o nome de cada um em inglês.' },
+      { title: 'Traga seus amigos', text: 'Convide até 50 pessoas para o seu mapa e vejam uns aos outros andando, ao vivo. Só entra quem tem o seu convite.' },
+    ],
+    faq: [
+      { q: 'Preciso saber algum inglês?', a: 'Não. Neverland começa do zero, com explicações em português. Se você já sabe o básico, pode começar em Farm Island.' },
+      { q: 'Onde posso jogar?', a: 'No navegador, em Windows, Mac ou Chromebook, sem instalar nada, no iPhone e no iPad pela App Store, e no app para Mac. Uma conta só guarda o seu progresso em todos os aparelhos.' },
+      { q: 'Quem responde nas conversas?', a: 'Uma inteligência artificial interpreta os personagens. Cada um fica no próprio assunto, então a conversa é sempre prática.' },
+      { q: 'O que preciso para começar?', a: 'Um microfone e alguns minutos. Também é preciso ter 13 anos ou mais.' },
     ],
   },
 };

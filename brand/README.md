@@ -6,7 +6,7 @@
 
 This folder holds the Clowk visual identity: the mark, the wordmark, the lockups, the app icons, the colors and the tools that build them. Use these files. Do not draw the mark again.
 
-Clowk is the family name. ndb, voodu, anway and cronota keep their own marks, and they sit next to Clowk as "by Clowk".
+Clowk is the family name. ndb, voodu, anway, cronota, 1billion and bitspeak keep their own marks, and they sit next to Clowk as "by Clowk".
 
 ## The mark: the face
 
