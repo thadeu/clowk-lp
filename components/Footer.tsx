@@ -11,6 +11,7 @@ export default function Footer({ locale = 'en' }: { locale?: Locale }) {
     { label: 'GitHub', href: 'https://github.com/thadeu' },
     { label: text.support, href: 'mailto:support@clowk.in' },
     { label: text.terms, href: localePath(locale, '/terms') },
+    { label: text.privacy, href: localePath(locale, '/privacy') },
   ];
 
   return (

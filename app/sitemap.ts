@@ -43,5 +43,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     return entries(`${page.url}/`, 0.6, 'monthly', lastModified(file, translated));
   });
 
-  return [...entries('/', 1, 'weekly', site), ...entries('/terms/', 0.3, 'yearly', lastModified('components/terms')), ...pages, ...docs];
+  const legal = [
+    ...entries('/terms/', 0.3, 'yearly', lastModified('components/terms')),
+    ...entries('/privacy/', 0.3, 'yearly', lastModified('components/legal')),
+  ];
+
+  return [...entries('/', 1, 'weekly', site), ...legal, ...pages, ...docs];
 }

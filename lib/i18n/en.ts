@@ -28,6 +28,7 @@ export const en = {
     company: 'Company',
     support: 'Support',
     terms: 'Terms',
+    privacy: 'Privacy',
     rights: 'All rights reserved.',
   },
 
@@ -143,6 +144,11 @@ export const en = {
     title: 'Page not found',
     text: "The page you're looking for doesn't exist or has been moved.",
     back: 'Back to home',
+  },
+
+  privacy: {
+    title: 'Privacy Policy — Clowk',
+    description: 'The main data Clowk auth keeps when you sign in to an app, why, for how long, who gets it and how to delete it.',
   },
 
   terms: {

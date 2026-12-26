@@ -30,6 +30,7 @@ export const ptBr: Dictionary = {
     company: 'Empresa',
     support: 'Suporte',
     terms: 'Termos',
+    privacy: 'Privacidade',
     rights: 'Todos os direitos reservados.',
   },
 
@@ -145,6 +146,11 @@ export const ptBr: Dictionary = {
     title: 'Página não encontrada',
     text: 'A página que você procura não existe ou mudou de lugar.',
     back: 'Voltar para o início',
+  },
+
+  privacy: {
+    title: 'Política de Privacidade — Clowk',
+    description: 'Os principais dados que o Clowk auth guarda quando você entra em um app, para quê, por quanto tempo, quem recebe e como apagar.',
   },
 
   terms: {
