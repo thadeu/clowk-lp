@@ -57,7 +57,7 @@ export default function TermsPt() {
             O Clowk trata dados de autenticação (endereços de e-mail, tokens OAuth, perfis de usuário) em nome da sua aplicação. Nós atuamos como operador dos dados. Você continua sendo o controlador dos dados dos seus usuários finais.
           </p>
           <ul>
-            <li>Os tokens OAuth são usados só durante o fluxo de autenticação e não ficam guardados por muito tempo</li>
+            <li>Os tokens OAuth servem só para o login e para a ligação com a conta social</li>
             <li>Os tokens JWT são assinados e devolvidos para a sua aplicação — seu app verifica os tokens por conta própria</li>
             <li>Nós não vendemos, compartilhamos nem monetizamos os dados dos seus usuários</li>
             <li>Você é responsável pela sua própria política de privacidade com os seus usuários finais</li>

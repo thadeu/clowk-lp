@@ -57,7 +57,7 @@ export default function TermsEn() {
             Clowk processes authentication data (email addresses, OAuth tokens, user profiles) on behalf of your application. We act as a data processor. You remain the data controller for your end users.
           </p>
           <ul>
-            <li>OAuth tokens are used transiently during the authentication flow and are not stored long-term</li>
+            <li>OAuth tokens are used only for the sign-in and for the link with the social account</li>
             <li>JWT tokens are signed and returned to your application — your app verifies them independently</li>
             <li>We do not sell, share, or monetize your users&apos; data</li>
             <li>You are responsible for your own privacy policy with your end users</li>
