@@ -52,7 +52,7 @@ export default function TermsPt() {
             <li>Passar de limites de uso razoáveis ou abusar dos endpoints da API</li>
           </ul>
 
-          <h2>6. Dados e Privacidade</h2>
+          <h2 id="privacy" className="scroll-mt-28">6. Dados e Privacidade</h2>
           <p>
             O Clowk trata dados de autenticação (endereços de e-mail, tokens OAuth, perfis de usuário) em nome da sua aplicação. Nós atuamos como operador dos dados. Você continua sendo o controlador dos dados dos seus usuários finais.
           </p>

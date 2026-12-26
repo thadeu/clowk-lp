@@ -52,7 +52,7 @@ export default function TermsEn() {
             <li>Exceed reasonable usage limits or abuse API endpoints</li>
           </ul>
 
-          <h2>6. Data and Privacy</h2>
+          <h2 id="privacy" className="scroll-mt-28">6. Data and Privacy</h2>
           <p>
             Clowk processes authentication data (email addresses, OAuth tokens, user profiles) on behalf of your application. We act as a data processor. You remain the data controller for your end users.
           </p>
