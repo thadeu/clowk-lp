@@ -3,7 +3,7 @@ export default function TermsEn() {
       <main className="min-h-screen bg-[#0C0014]">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-28 md:pt-36 pb-4">
         <h1 className="text-[clamp(36px,5vw,52px)] leading-tight tracking-tight font-bold text-white mb-3">Terms of Service</h1>
-        <p className="text-[#A9A1B6] text-base">Last updated: November 14, 2026</p>
+        <p className="text-[#A9A1B6] text-base">Last updated: December 26, 2026</p>
       </div>
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16 md:pb-24">
@@ -19,7 +19,7 @@ export default function TermsEn() {
             Clowk auth is an authentication broker that handles OAuth authentication flows between your application and identity providers (Google, GitHub, X and Apple), and also email and password, magic links and TOTP. Clowk is not an authentication UI provider — it brokers the authentication through a redirect flow and returns a signed JWT to your application.
           </p>
           <p>
-            These Terms cover Clowk auth at app.clowk.in. The other Clowk products come with their own terms: ndb and anway are under the GNU Affero General Public License, voodu is under the Elastic License 2.0, cronota has its own terms of service, and 1billion has its own terms of service.
+            These Terms cover Clowk auth at app.clowk.in. The other Clowk products come with their own terms: ndb and anway are under the GNU Affero General Public License, voodu is under the Elastic License 2.0 and has its own <a href="https://voodu.clowk.in/terms/" className="text-[#F43F5E] hover:underline font-medium">terms</a> and <a href="https://voodu.clowk.in/privacy/" className="text-[#F43F5E] hover:underline font-medium">privacy policy</a>, cronota has its own terms of service, and 1billion has its own terms of service.
           </p>
 
           <h2>3. Accounts</h2>
