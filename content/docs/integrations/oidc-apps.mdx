@@ -1,6 +1,6 @@
 ---
 title: OIDC Apps
-description: Use Clowk as the OpenID Connect provider of Grafana, GitLab, 1billion local or an internal panel, with access lists and an activity log for each app.
+description: Use Clowk as the OpenID Connect provider of your other tools and internal panels, with access lists and an activity log for each app.
 ---
 
 ## Overview
@@ -38,7 +38,20 @@ The redirect URI must be exactly the one that the tool sends. It must use `https
 
 ## Connect the tool
 
-The **Connect** tab has the settings ready to paste. Replace `myapp.clowk.dev` with the address of your instance.
+The **Connect** tab has the environment variables ready to copy. Replace `myapp.clowk.dev` with the address of your instance.
+
+```bash
+OIDC_ISSUER=https://myapp.clowk.dev
+OIDC_CLIENT_ID=oidc_...
+OIDC_CLIENT_SECRET=oidc_secret_...
+OIDC_SCOPES="openid email profile"
+```
+
+Most tools need only the issuer, the client ID and the client secret, and find the rest at `/.well-known/openid-configuration`. For a tool that asks for each address, the same tab has the endpoints too. See the [OpenID Connect reference](/docs/api/openid-connect).
+
+## How to use in your apps
+
+A tool can have its own names for these variables. The values are always the same.
 
 ### Grafana
 
@@ -63,13 +76,137 @@ OIDC_ISSUER=https://myapp.clowk.dev
 OIDC_CLIENT_ID=oidc_...
 OIDC_CLIENT_SECRET=oidc_secret_...
 OIDC_ALLOW=*
+API_KEY=ob_staging_...
 ```
 
 Redirect URI: `https://<1billion local address>/auth/callback`
 
-### Any other tool
+`OIDC_ALLOW=*` is right here, because the allowlist of the OIDC app says who enters. `API_KEY` is a key that you choose, for the apps that send mail.
 
-Most tools need only the issuer (`https://myapp.clowk.dev`), the client ID and the client secret. They find the rest at `/.well-known/openid-configuration`. See the [OpenID Connect reference](/docs/api/openid-connect) for each endpoint.
+### Your own panel, with Node.js
+
+With [openid-client](https://github.com/panva/openid-client):
+
+```ts title="oidc.ts"
+import * as client from 'openid-client'
+
+const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_SCOPES } = process.env
+
+const redirectUri = 'https://panel.company.com/auth/callback'
+const config = await client.discovery(new URL(OIDC_ISSUER!), OIDC_CLIENT_ID!, OIDC_CLIENT_SECRET!)
+
+type Pending = { verifier: string; state: string; nonce: string }
+
+// GET /login: keep `pending` in the session, and redirect to `url`
+export async function startSignIn() {
+  const pending: Pending = {
+    verifier: client.randomPKCECodeVerifier(),
+    state: client.randomState(),
+    nonce: client.randomNonce(),
+  }
+
+  const url = client.buildAuthorizationUrl(config, {
+    redirect_uri: redirectUri,
+    scope: OIDC_SCOPES!,
+    state: pending.state,
+    nonce: pending.nonce,
+    code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
+    code_challenge_method: 'S256',
+  })
+
+  return { url, pending }
+}
+
+// GET /auth/callback: `search` is the query of the request
+export async function finishSignIn(search: string, pending: Pending) {
+  const tokens = await client.authorizationCodeGrant(config, new URL(search, redirectUri), {
+    pkceCodeVerifier: pending.verifier,
+    expectedState: pending.state,
+    expectedNonce: pending.nonce,
+  })
+
+  const { sub, email, name } = tokens.claims()!
+
+  return { id: sub, email, name }
+}
+```
+
+### Your own panel, with Go
+
+With [go-oidc](https://github.com/coreos/go-oidc):
+
+```go title="auth.go"
+package auth
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+)
+
+type User struct {
+	ID    string `json:"sub"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
+type SignIn struct {
+	oauth    oauth2.Config
+	verifier *oidc.IDTokenVerifier
+}
+
+func New(ctx context.Context) (*SignIn, error) {
+	provider, err := oidc.NewProvider(ctx, os.Getenv("OIDC_ISSUER"))
+	if err != nil {
+		return nil, err
+	}
+
+	oauth := oauth2.Config{
+		ClientID:     os.Getenv("OIDC_CLIENT_ID"),
+		ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
+		Endpoint:     provider.Endpoint(),
+		RedirectURL:  "https://panel.company.com/auth/callback",
+		Scopes:       strings.Fields(os.Getenv("OIDC_SCOPES")),
+	}
+
+	return &SignIn{oauth, provider.Verifier(&oidc.Config{ClientID: oauth.ClientID})}, nil
+}
+
+// GET /login: make the three values for each sign-in, keep them in the session, and redirect to this URL.
+// For pkce, use oauth2.GenerateVerifier().
+func (s *SignIn) URL(state, nonce, pkce string) string {
+	return s.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(pkce))
+}
+
+// GET /auth/callback: first check that the state of the request is the one of the session.
+func (s *SignIn) Finish(ctx context.Context, code, nonce, pkce string) (*User, error) {
+	token, err := s.oauth.Exchange(ctx, code, oauth2.VerifierOption(pkce))
+	if err != nil {
+		return nil, err
+	}
+
+	raw, _ := token.Extra("id_token").(string)
+
+	idToken, err := s.verifier.Verify(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+
+	if idToken.Nonce != nonce {
+		return nil, errors.New("wrong nonce")
+	}
+
+	var user User
+
+	return &user, idToken.Claims(&user)
+}
+```
+
+In both, the redirect URI is `https://panel.company.com/auth/callback`. After the callback, your panel makes its own session.
 
 ## Who can sign in
 
