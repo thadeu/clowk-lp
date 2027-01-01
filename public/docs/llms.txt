@@ -1324,6 +1324,104 @@ export default app
 
 ---
 
+# OIDC Apps
+
+URL: https://clowk.in/docs/integrations/oidc-apps/
+
+> Use Clowk as the OpenID Connect provider of Grafana, GitLab, 1billion local or an internal panel, with access lists and an activity log for each app.
+
+## Overview
+
+With OIDC Apps, other tools sign people in with the users of your Clowk instance. The person sees the same sign-in page, with the same providers, and goes back to the tool signed in.
+
+This is the opposite of Google or GitHub sign-in. There, Clowk signs people in with another service. Here, another tool signs people in with Clowk.
+
+It is off by default, and it changes nothing in the sign-in of your own app.
+
+## Plans
+
+| Plan | Development instance | Production instance |
+|------|----------------------|---------------------|
+| Free | 1 app | Not available |
+| Pro | Up to 50 apps | Up to 50 apps |
+
+If a payment is late, your apps keep working while we try again. If the plan goes back to Free, no app is deleted: the oldest one in development keeps working, and the others work again with Pro.
+
+## Create an app
+
+1. Open your instance in the dashboard, then **Configure → OIDC Apps**
+2. Turn on **Sign in to other tools with your users**
+3. Click **New app**, and give it a name and the redirect URI of the tool
+4. Copy the client secret. Clowk shows it only once
+5. Open the **Security** tab and say who can sign in
+
+<Callout type="warn">
+A new app blocks everyone. Nobody can sign in until you add an email or a domain to the allowlist, or turn off **Block everyone by default**.
+</Callout>
+
+The redirect URI must be exactly the one that the tool sends. It must use `https`, or `http` on localhost.
+
+## Connect the tool
+
+The **Connect** tab has the settings ready to paste. Replace `myapp.clowk.dev` with the address of your instance.
+
+### Grafana
+
+```bash
+GF_AUTH_GENERIC_OAUTH_ENABLED=true
+GF_AUTH_GENERIC_OAUTH_NAME=Clowk
+GF_AUTH_GENERIC_OAUTH_CLIENT_ID=oidc_...
+GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=oidc_secret_...
+GF_AUTH_GENERIC_OAUTH_SCOPES=openid email profile
+GF_AUTH_GENERIC_OAUTH_AUTH_URL=https://myapp.clowk.dev/oauth/authorize
+GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://myapp.clowk.dev/oauth/token
+GF_AUTH_GENERIC_OAUTH_API_URL=https://myapp.clowk.dev/oauth/userinfo
+GF_AUTH_GENERIC_OAUTH_USE_PKCE=true
+```
+
+Redirect URI: `https://<grafana address>/login/generic_oauth`
+
+### 1billion local
+
+```bash
+OIDC_ISSUER=https://myapp.clowk.dev
+OIDC_CLIENT_ID=oidc_...
+OIDC_CLIENT_SECRET=oidc_secret_...
+OIDC_ALLOW=*
+```
+
+Redirect URI: `https://<1billion local address>/auth/callback`
+
+### Any other tool
+
+Most tools need only the issuer (`https://myapp.clowk.dev`), the client ID and the client secret. They find the rest at `/.well-known/openid-configuration`. See the [OpenID Connect reference](/docs/api/openid-connect) for each endpoint.
+
+## Who can sign in
+
+The Security rules of the instance run first. The rules of the app can only restrict more.
+
+- **Blocklist**: emails and domains that can never sign in to this app
+- **Allowlist**: emails and domains that can sign in when **Block everyone by default** is on
+- **Require PKCE**: refuse a tool that does not send PKCE. Clowk always checks PKCE when the tool sends it
+
+The person must have a verified email. If it is not verified yet, Clowk asks for the proof during the sign-in. Anonymous users cannot sign in to an OIDC app.
+
+## Change the secret
+
+Click **Create new secret** on the Connect tab. The old secret works for 24 more hours, so you have time to change it in the tool.
+
+## See what happened
+
+The **Activity** tab shows the sign-ins of the last 30 days. A refused sign-in shows the reason, for example "Redirect URI not registered" or "Outside the lists of this app".
+
+## Good to know
+
+- The tool has its own session. If you ban a user in Clowk, new sign-ins stop, but a session that is already open in the tool ends only when the tool ends it
+- If the address of your instance changes, the issuer changes too. Update it in each tool
+- OIDC Apps are for tools with a server that keeps the secret. For a web or mobile app of your own, use the [SDKs](/docs/quickstart/rails)
+
+---
+
 # @clowk/core
 
 URL: https://clowk.in/docs/sdks/core/
@@ -3862,67 +3960,122 @@ name:*silva* -email:*test*
 
 URL: https://clowk.in/docs/api/openid-connect/
 
-> Clowk OpenID Connect discovery endpoint at /.well-known/openid-configuration, with the OAuth authorization code flow, provider scopes and HS256 tokens.
+> OpenID Connect endpoints of a Clowk instance, for OIDC Apps. Discovery, authorize, token and userinfo, with PKCE and RS256 id_tokens.
+
+These are the endpoints that a tool uses to sign people in with your instance. To create an app and get its client ID and secret, see [OIDC Apps](/docs/integrations/oidc-apps).
+
+The issuer is the address of your instance, for example `https://myapp.clowk.dev`.
 
 ## GET /.well-known/openid-configuration
 
-Clowk exposes a basic OpenID Connect discovery endpoint. This allows OIDC-compatible tools to discover Clowk's authentication endpoints automatically.
-
-## Request
+Most tools read this address and need no other URL. No authentication is required.
 
 ```bash
 curl https://myapp.clowk.dev/.well-known/openid-configuration
 ```
 
-No authentication is required.
-
-## Response
-
 ```json
 {
   "issuer": "https://myapp.clowk.dev",
   "authorization_endpoint": "https://myapp.clowk.dev/oauth/authorize",
-  "token_endpoint": "https://myapp.clowk.dev/api/v1/tokens/verify",
-  "userinfo_endpoint": "https://myapp.clowk.dev/api/v1/users",
+  "token_endpoint": "https://myapp.clowk.dev/oauth/token",
+  "userinfo_endpoint": "https://myapp.clowk.dev/oauth/userinfo",
+  "jwks_uri": "https://myapp.clowk.dev/.well-known/jwks.json",
   "response_types_supported": ["code"],
+  "response_modes_supported": ["query"],
+  "grant_types_supported": ["authorization_code"],
+  "scopes_supported": ["openid", "email", "profile"],
+  "claims_supported": ["sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "email", "email_verified", "name", "picture"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+  "code_challenge_methods_supported": ["S256"],
   "subject_types_supported": ["public"],
-  "id_token_signing_alg_values_supported": ["HS256"]
+  "id_token_signing_alg_values_supported": ["RS256"]
 }
 ```
 
-| Field | Description |
-|-------|-------------|
-| `issuer` | The Clowk base URL |
-| `authorization_endpoint` | Where to start the OAuth flow |
-| `token_endpoint` | Where to verify tokens |
-| `userinfo_endpoint` | Where to fetch user data |
-| `response_types_supported` | Only authorization code flow is supported |
-| `id_token_signing_alg_values_supported` | Tokens are signed with HS256 |
+## GET /oauth/authorize
 
-## OAuth flow
-
-Clowk uses the authorization code flow:
-
-1. Redirect the user to `/oauth/authorize` with a `provider` and `redirect_uri`
-2. Clowk handles the OAuth dance with the provider (Google, GitHub, Twitter)
-3. On success, Clowk redirects back to your `redirect_uri` with a `token` query parameter
-4. Verify the token with `POST /api/v1/tokens/verify` or decode it locally using your secret key
+Send the person here to start a sign-in.
 
 ```http
-GET /oauth/authorize?provider=google&redirect_uri=https://app.example.com/auth/callback
+GET /oauth/authorize?client_id=oidc_...&redirect_uri=https://tool.example.com/callback&response_type=code&scope=openid+email+profile&state=...&nonce=...
 ```
 
-### Supported providers
+| Param | Description |
+|-------|-------------|
+| `client_id` | The client ID of the app. It starts with `oidc_` |
+| `redirect_uri` | Exactly one of the redirect URIs of the app |
+| `response_type` | `code` |
+| `scope` | `openid`, and optionally `email` and `profile`. Another scope is ignored |
+| `state` | Comes back to the tool as it is |
+| `nonce` | Comes back in the `id_token` |
+| `code_challenge` | Optional, for PKCE. Required if the app has **Require PKCE** on |
+| `code_challenge_method` | `S256`, with a `code_challenge` |
 
-| Provider | Scopes |
-|----------|--------|
-| Google | `openid`, `email`, `profile` |
-| GitHub | `user:email`, `read:user` |
-| Twitter | `tweet.read`, `users.read`, `offline.access` |
+After the sign-in, the person goes back to the `redirect_uri` with `code` and `state`. If the rules do not let the person in, it gets `error=access_denied`.
 
-### State parameter
+Clowk always asks the person to sign in, so `prompt=none` gets `login_required`.
 
-Each OAuth request generates a unique `state` value to prevent CSRF attacks. The state token expires after 10 minutes. Twitter flows also use PKCE (code challenge and verifier).
+## POST /oauth/token
+
+Trades the code for the tokens. The code works once and expires in 60 seconds. Send the client ID and secret in the Basic header or in the body. With PKCE, send the `code_verifier` too.
+
+```bash
+curl https://myapp.clowk.dev/oauth/token \
+  -u "oidc_...:oidc_secret_..." \
+  -d grant_type=authorization_code \
+  -d code=... \
+  -d redirect_uri=https://tool.example.com/callback
+```
+
+```json
+{
+  "access_token": "...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "openid email profile",
+  "id_token": "eyJ..."
+}
+```
+
+There are no refresh tokens. The tool keeps its own session.
+
+## GET /oauth/userinfo
+
+Says who signed in. The access token works for 1 hour, and only here.
+
+```bash
+curl https://myapp.clowk.dev/oauth/userinfo \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```json
+{
+  "sub": "5f0c...",
+  "email": "ana@example.com",
+  "email_verified": true,
+  "name": "Ana",
+  "picture": "https://..."
+}
+```
+
+## The id_token
+
+The `id_token` is signed with RS256. Verify it with the public keys at `/.well-known/jwks.json`, and check that `iss` is the issuer and `aud` is your client ID. It lasts 60 minutes by default, and you can change this in the settings of the app.
+
+| Claim | Scope | Description |
+|-------|-------|-------------|
+| `sub` | `openid` | The ID of the user in the instance |
+| `auth_time` | `openid` | When the person signed in |
+| `nonce` | `openid` | The value that the tool sent |
+| `email`, `email_verified` | `email` | The email of the user |
+| `name`, `picture` | `profile` | The name and the avatar, if the user has them |
+
+The `id_token` is not a Clowk session token: [Verify Token](/docs/api/verify-token) and the SDKs refuse it.
+
+## The sign-in of your own app
+
+Your app does not need OpenID Connect. It uses the same `/oauth/authorize` path with a `provider`, and gets a Clowk token. See [How it works](/docs/authentication/how-it-works).
 
 ---
 

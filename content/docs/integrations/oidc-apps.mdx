@@ -1,0 +1,94 @@
+---
+title: OIDC Apps
+description: Use Clowk as the OpenID Connect provider of Grafana, GitLab, 1billion local or an internal panel, with access lists and an activity log for each app.
+---
+
+## Overview
+
+With OIDC Apps, other tools sign people in with the users of your Clowk instance. The person sees the same sign-in page, with the same providers, and goes back to the tool signed in.
+
+This is the opposite of Google or GitHub sign-in. There, Clowk signs people in with another service. Here, another tool signs people in with Clowk.
+
+It is off by default, and it changes nothing in the sign-in of your own app.
+
+## Plans
+
+| Plan | Development instance | Production instance |
+|------|----------------------|---------------------|
+| Free | 1 app | Not available |
+| Pro | Up to 50 apps | Up to 50 apps |
+
+If a payment is late, your apps keep working while we try again. If the plan goes back to Free, no app is deleted: the oldest one in development keeps working, and the others work again with Pro.
+
+## Create an app
+
+1. Open your instance in the dashboard, then **Configure → OIDC Apps**
+2. Turn on **Sign in to other tools with your users**
+3. Click **New app**, and give it a name and the redirect URI of the tool
+4. Copy the client secret. Clowk shows it only once
+5. Open the **Security** tab and say who can sign in
+
+<Callout type="warn">
+A new app blocks everyone. Nobody can sign in until you add an email or a domain to the allowlist, or turn off **Block everyone by default**.
+</Callout>
+
+The redirect URI must be exactly the one that the tool sends. It must use `https`, or `http` on localhost.
+
+## Connect the tool
+
+The **Connect** tab has the settings ready to paste. Replace `myapp.clowk.dev` with the address of your instance.
+
+### Grafana
+
+```bash
+GF_AUTH_GENERIC_OAUTH_ENABLED=true
+GF_AUTH_GENERIC_OAUTH_NAME=Clowk
+GF_AUTH_GENERIC_OAUTH_CLIENT_ID=oidc_...
+GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=oidc_secret_...
+GF_AUTH_GENERIC_OAUTH_SCOPES=openid email profile
+GF_AUTH_GENERIC_OAUTH_AUTH_URL=https://myapp.clowk.dev/oauth/authorize
+GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://myapp.clowk.dev/oauth/token
+GF_AUTH_GENERIC_OAUTH_API_URL=https://myapp.clowk.dev/oauth/userinfo
+GF_AUTH_GENERIC_OAUTH_USE_PKCE=true
+```
+
+Redirect URI: `https://<grafana address>/login/generic_oauth`
+
+### 1billion local
+
+```bash
+OIDC_ISSUER=https://myapp.clowk.dev
+OIDC_CLIENT_ID=oidc_...
+OIDC_CLIENT_SECRET=oidc_secret_...
+OIDC_ALLOW=*
+```
+
+Redirect URI: `https://<1billion local address>/auth/callback`
+
+### Any other tool
+
+Most tools need only the issuer (`https://myapp.clowk.dev`), the client ID and the client secret. They find the rest at `/.well-known/openid-configuration`. See the [OpenID Connect reference](/docs/api/openid-connect) for each endpoint.
+
+## Who can sign in
+
+The Security rules of the instance run first. The rules of the app can only restrict more.
+
+- **Blocklist**: emails and domains that can never sign in to this app
+- **Allowlist**: emails and domains that can sign in when **Block everyone by default** is on
+- **Require PKCE**: refuse a tool that does not send PKCE. Clowk always checks PKCE when the tool sends it
+
+The person must have a verified email. If it is not verified yet, Clowk asks for the proof during the sign-in. Anonymous users cannot sign in to an OIDC app.
+
+## Change the secret
+
+Click **Create new secret** on the Connect tab. The old secret works for 24 more hours, so you have time to change it in the tool.
+
+## See what happened
+
+The **Activity** tab shows the sign-ins of the last 30 days. A refused sign-in shows the reason, for example "Redirect URI not registered" or "Outside the lists of this app".
+
+## Good to know
+
+- The tool has its own session. If you ban a user in Clowk, new sign-ins stop, but a session that is already open in the tool ends only when the tool ends it
+- If the address of your instance changes, the issuer changes too. Update it in each tool
+- OIDC Apps are for tools with a server that keeps the secret. For a web or mobile app of your own, use the [SDKs](/docs/quickstart/rails)

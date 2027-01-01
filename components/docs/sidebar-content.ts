@@ -82,6 +82,7 @@ export const contents: SidebarSection[] = [
       { title: 'Next.js', href: '/docs/integrations/nextjs', icon: LayoutGrid },
       { title: 'Express', href: '/docs/integrations/express', icon: Server },
       { title: 'Hono', href: '/docs/integrations/hono', icon: Flame },
+      { title: 'OIDC Apps', href: '/docs/integrations/oidc-apps', icon: ShieldCheck },
     ],
   },
   {
