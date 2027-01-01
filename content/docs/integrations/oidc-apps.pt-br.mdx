@@ -1,0 +1,96 @@
+---
+title: OIDC Apps
+description: Use o Clowk como provedor OpenID Connect do Grafana, GitLab, 1billion local ou de um painel interno, com listas de acesso e histórico por app.
+---
+
+## Visão geral
+
+Com os OIDC Apps, outras ferramentas fazem login com os usuários da sua instância do Clowk. A pessoa vê a mesma página de login, com os mesmos provedores, e volta para a ferramenta já logada.
+
+É o contrário do login com Google ou GitHub. Lá, o Clowk faz o login da pessoa com outro serviço. Aqui, outra ferramenta faz o login da pessoa com o Clowk.
+
+Vem desligado por padrão e não muda nada no login do seu próprio app.
+
+## Planos
+
+| Plano | OIDC Apps em cada instância |
+|-------|-----------------------------|
+| Free | 1 |
+| Pro | Até 50 |
+
+O limite é o mesmo em development e em production.
+
+Se um pagamento atrasar, seus apps continuam funcionando enquanto tentamos de novo. Se o plano voltar para o Free, nenhum app é apagado: o mais antigo de cada instância continua funcionando, e os outros voltam com o Pro.
+
+## Criar um app
+
+1. Abra a sua instância no dashboard e vá em **Configure → OIDC Apps**
+2. Ligue **Sign in to other tools with your users**
+3. Clique em **New app** e informe um nome e a redirect URI da ferramenta
+4. Copie o client secret. O Clowk mostra o valor uma única vez
+5. Abra a aba **Security** e diga quem pode entrar
+
+<Callout type="warn">
+Um app novo bloqueia todo mundo. Ninguém entra até você colocar um email ou domínio na allowlist, ou desligar **Block everyone by default**.
+</Callout>
+
+A redirect URI precisa ser exatamente a que a ferramenta envia. Ela deve usar `https`, ou `http` em localhost.
+
+## Conectar a ferramenta
+
+A aba **Connect** já traz a configuração pronta para colar. Troque `myapp.clowk.dev` pelo endereço da sua instância.
+
+### Grafana
+
+```bash
+GF_AUTH_GENERIC_OAUTH_ENABLED=true
+GF_AUTH_GENERIC_OAUTH_NAME=Clowk
+GF_AUTH_GENERIC_OAUTH_CLIENT_ID=oidc_...
+GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=oidc_secret_...
+GF_AUTH_GENERIC_OAUTH_SCOPES=openid email profile
+GF_AUTH_GENERIC_OAUTH_AUTH_URL=https://myapp.clowk.dev/oauth/authorize
+GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://myapp.clowk.dev/oauth/token
+GF_AUTH_GENERIC_OAUTH_API_URL=https://myapp.clowk.dev/oauth/userinfo
+GF_AUTH_GENERIC_OAUTH_USE_PKCE=true
+```
+
+Redirect URI: `https://<endereço do grafana>/login/generic_oauth`
+
+### 1billion local
+
+```bash
+OIDC_ISSUER=https://myapp.clowk.dev
+OIDC_CLIENT_ID=oidc_...
+OIDC_CLIENT_SECRET=oidc_secret_...
+OIDC_ALLOW=*
+```
+
+Redirect URI: `https://<endereço do 1billion local>/auth/callback`
+
+### Qualquer outra ferramenta
+
+A maioria das ferramentas só precisa do issuer (`https://myapp.clowk.dev`), do client ID e do client secret. O resto elas descobrem em `/.well-known/openid-configuration`. Veja cada endpoint na [referência do OpenID Connect](/docs/api/openid-connect).
+
+## Quem pode entrar
+
+As regras de Security da instância rodam primeiro. As regras do app só podem restringir mais.
+
+- **Blocklist**: emails e domínios que nunca entram neste app
+- **Allowlist**: emails e domínios que entram quando **Block everyone by default** está ligado
+- **Require PKCE**: recusa uma ferramenta que não envia PKCE. O Clowk sempre confere o PKCE quando a ferramenta envia
+
+A pessoa precisa ter o email verificado. Se ainda não tiver, o Clowk pede a confirmação durante o login. Usuários anônimos não entram em um OIDC App.
+
+## Trocar o secret
+
+Clique em **Create new secret** na aba Connect. O secret antigo funciona por mais 24 horas, para dar tempo de trocar na ferramenta.
+
+## Ver o que aconteceu
+
+A aba **Activity** mostra os logins dos últimos 30 dias. Um login recusado mostra o motivo, por exemplo "Redirect URI not registered" ou "Outside the lists of this app".
+
+## Bom saber
+
+- A ferramenta tem a própria sessão. Se você banir um usuário no Clowk, novos logins param, mas uma sessão já aberta na ferramenta só termina quando a ferramenta encerrar
+- Se o endereço da sua instância mudar, o issuer muda junto. Atualize em cada ferramenta
+- Os OIDC Apps são para ferramentas com um servidor que guarda o secret. Para um app web ou mobile seu, use os [SDKs](/docs/quickstart/rails)

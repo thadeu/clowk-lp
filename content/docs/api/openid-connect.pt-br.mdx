@@ -1,64 +1,119 @@
 ---
 title: OpenID Connect
-description: Descoberta OpenID Connect do Clowk em /.well-known/openid-configuration, com o fluxo OAuth authorization code, scopes dos providers e tokens HS256.
+description: Endpoints OpenID Connect de uma instância do Clowk, para os OIDC Apps. Discovery, authorize, token e userinfo, com PKCE e id_token em RS256.
 ---
+
+Estes são os endpoints que uma ferramenta usa para fazer login com a sua instância. Para criar um app e pegar o client ID e o secret, veja [OIDC Apps](/docs/integrations/oidc-apps).
+
+O issuer é o endereço da sua instância, por exemplo `https://myapp.clowk.dev`.
 
 ## GET /.well-known/openid-configuration
 
-O Clowk expõe um endpoint básico de descoberta OpenID Connect. Assim, ferramentas compatíveis com OIDC descobrem os endpoints de autenticação do Clowk automaticamente.
-
-## Requisição
+A maioria das ferramentas lê este endereço e não precisa de nenhuma outra URL. Não é preciso autenticação.
 
 ```bash
 curl https://myapp.clowk.dev/.well-known/openid-configuration
 ```
 
-Não é preciso autenticação.
-
-## Resposta
-
 ```json
 {
   "issuer": "https://myapp.clowk.dev",
   "authorization_endpoint": "https://myapp.clowk.dev/oauth/authorize",
-  "token_endpoint": "https://myapp.clowk.dev/api/v1/tokens/verify",
-  "userinfo_endpoint": "https://myapp.clowk.dev/api/v1/users",
+  "token_endpoint": "https://myapp.clowk.dev/oauth/token",
+  "userinfo_endpoint": "https://myapp.clowk.dev/oauth/userinfo",
+  "jwks_uri": "https://myapp.clowk.dev/.well-known/jwks.json",
   "response_types_supported": ["code"],
+  "response_modes_supported": ["query"],
+  "grant_types_supported": ["authorization_code"],
+  "scopes_supported": ["openid", "email", "profile"],
+  "claims_supported": ["sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "email", "email_verified", "name", "picture"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+  "code_challenge_methods_supported": ["S256"],
   "subject_types_supported": ["public"],
-  "id_token_signing_alg_values_supported": ["HS256"]
+  "id_token_signing_alg_values_supported": ["RS256"]
 }
 ```
 
-| Campo | Descrição |
-|-------|-------------|
-| `issuer` | A URL base do Clowk |
-| `authorization_endpoint` | Onde o fluxo OAuth começa |
-| `token_endpoint` | Onde verificar tokens |
-| `userinfo_endpoint` | Onde buscar dados do usuário |
-| `response_types_supported` | Só o fluxo authorization code é suportado |
-| `id_token_signing_alg_values_supported` | Os tokens são assinados com HS256 |
+## GET /oauth/authorize
 
-## Fluxo OAuth
-
-O Clowk usa o fluxo authorization code:
-
-1. Redirecione o usuário para `/oauth/authorize` com um `provider` e um `redirect_uri`
-2. O Clowk cuida da troca OAuth com o provedor (Google, GitHub, Twitter)
-3. Em caso de sucesso, o Clowk redireciona de volta para o seu `redirect_uri` com o parâmetro de query `token`
-4. Verifique o token com `POST /api/v1/tokens/verify` ou decodifique-o localmente com a sua secret key
+Envie a pessoa para cá para começar um login.
 
 ```http
-GET /oauth/authorize?provider=google&redirect_uri=https://app.example.com/auth/callback
+GET /oauth/authorize?client_id=oidc_...&redirect_uri=https://tool.example.com/callback&response_type=code&scope=openid+email+profile&state=...&nonce=...
 ```
 
-### Provedores suportados
+| Parâmetro | Descrição |
+|-----------|-----------|
+| `client_id` | O client ID do app. Começa com `oidc_` |
+| `redirect_uri` | Exatamente uma das redirect URIs do app |
+| `response_type` | `code` |
+| `scope` | `openid` e, se quiser, `email` e `profile`. Outro scope é ignorado |
+| `state` | Volta para a ferramenta como foi enviado |
+| `nonce` | Volta dentro do `id_token` |
+| `code_challenge` | Opcional, para PKCE. Obrigatório se o app tiver **Require PKCE** ligado |
+| `code_challenge_method` | `S256`, junto com o `code_challenge` |
 
-| Provedor | Scopes |
-|----------|--------|
-| Google | `openid`, `email`, `profile` |
-| GitHub | `user:email`, `read:user` |
-| Twitter | `tweet.read`, `users.read`, `offline.access` |
+Depois do login, a pessoa volta para a `redirect_uri` com `code` e `state`. Se as regras não deixarem a pessoa entrar, volta `error=access_denied`.
 
-### Parâmetro state
+O Clowk sempre pede o login da pessoa, então `prompt=none` recebe `login_required`.
 
-Cada requisição OAuth gera um valor `state` único para evitar ataques CSRF. O state expira em 10 minutos. Os fluxos do Twitter também usam PKCE (code challenge e verifier).
+## POST /oauth/token
+
+Troca o code pelos tokens. O code funciona uma vez e expira em 60 segundos. Envie o client ID e o secret no header Basic ou no corpo. Com PKCE, envie também o `code_verifier`.
+
+```bash
+curl https://myapp.clowk.dev/oauth/token \
+  -u "oidc_...:oidc_secret_..." \
+  -d grant_type=authorization_code \
+  -d code=... \
+  -d redirect_uri=https://tool.example.com/callback
+```
+
+```json
+{
+  "access_token": "...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "openid email profile",
+  "id_token": "eyJ..."
+}
+```
+
+Não há refresh tokens. A ferramenta mantém a própria sessão.
+
+## GET /oauth/userinfo
+
+Diz quem fez o login. O access token vale por 1 hora e só funciona aqui.
+
+```bash
+curl https://myapp.clowk.dev/oauth/userinfo \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```json
+{
+  "sub": "5f0c...",
+  "email": "ana@example.com",
+  "email_verified": true,
+  "name": "Ana",
+  "picture": "https://..."
+}
+```
+
+## O id_token
+
+O `id_token` é assinado com RS256. Verifique com as chaves públicas em `/.well-known/jwks.json` e confira se o `iss` é o issuer e se o `aud` é o seu client ID. Ele dura 60 minutos por padrão, e dá para mudar isso nas configurações do app.
+
+| Claim | Scope | Descrição |
+|-------|-------|-----------|
+| `sub` | `openid` | O ID do usuário na instância |
+| `auth_time` | `openid` | Quando a pessoa fez o login |
+| `nonce` | `openid` | O valor que a ferramenta enviou |
+| `email`, `email_verified` | `email` | O email do usuário |
+| `name`, `picture` | `profile` | O nome e o avatar, se o usuário tiver |
+
+O `id_token` não é um token de sessão do Clowk: o [Verify Token](/docs/api/verify-token) e os SDKs recusam.
+
+## O login do seu próprio app
+
+O seu app não precisa de OpenID Connect. Ele usa o mesmo caminho `/oauth/authorize` com um `provider` e recebe um token do Clowk. Veja [Como funciona](/docs/authentication/how-it-works).

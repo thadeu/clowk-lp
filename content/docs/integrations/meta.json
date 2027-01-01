@@ -1,4 +1,4 @@
 {
   "title": "Integrations",
-  "pages": ["rails", "react", "nextjs", "express", "hono"]
+  "pages": ["rails", "react", "nextjs", "express", "hono", "oidc-apps"]
 }
